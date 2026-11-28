@@ -200,7 +200,7 @@ export function Automations() {
         <span className="sec__num"><b>04</b> &nbsp;Automations</span>
         <span className="mono">A demo · n8n · yours to import</span>
       </div>
-      <h2 className="h2"><Reveal text="Here's a taste / of what I *build.*" /></h2>
+      <h2 className="h2"><Reveal text="Here's another demo / of what I *build.*" /></h2>
       <p className="lead auto__lead fade">This one's a demo. Twenty workflows, one system. It runs a small business's marketing on its own.</p>
       <ul className="auto__does" aria-label="What it does">
         {DOES.map((d, i) => <li className="fade" key={d} style={{ ['--d' as string]: `${120 + i * 90}ms` }}><i>0{i + 1}</i>{d}</li>)}
