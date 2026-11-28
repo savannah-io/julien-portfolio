@@ -1,16 +1,8 @@
-# Julien McClanahan — portfolio
+# julienmcclanahan — portfolio site
 
 Single-page portfolio for Julien McClanahan. React + Vite + three.js (react-three-fiber), GSAP ScrollTrigger, Lenis smooth scroll, custom GLSL particle system.
 
-The whole page is one WebGL particle cloud: a 105k-point 3D scan of my own head (32k on phones) that blasts apart on load, re-forms, and morphs between chapters: head → columns → helix → lattice → head again, with the words "LET'S TALK" shot out of it at the end. A particle sea runs behind everything. Shapes are generated procedurally in `src/lib/shapes.ts` (the head is baked from a scan by `tools/bake_face.py` into `public/face.bin`); the morph, curl-noise burst, pointer repulsion and intro assembly all run in `src/three/shaders/particles.vert`.
-
-## What's in it
-
-- A live client build chapter (Taylor's Collision, Duluth GA) with real screenshots
-- Twenty n8n workflows in `public/workflows/`, drawn as interactive diagrams from their own JSON and downloadable
-- Three method diagrams with dots flowing step to step
-- A scripted contact bot ("J") that hands messages to mail or SMS, no server
-- Phones get a 32k-point head (`tools/slice_face.py`), React split from three.js so the 3D code loads with the lazy scene
+The whole page is one WebGL particle cloud (105k points on desktop, 32k on phones) that re-forms as you scroll: nebula → chart → double helix → lattice → the words "LET'S TALK". Shapes are generated procedurally in `src/lib/shapes.ts`; the morph, curl-noise burst, pointer repulsion and intro assembly all run in `src/three/shaders/particles.vert`.
 
 ## Run it
 

@@ -404,17 +404,15 @@ html.snap .grain, html.snap .mq__track { animation: none !important; }
 .bot { position: fixed; right: 24px; bottom: 24px; z-index: 60; opacity: 0; transition: opacity 0.9s var(--ease); }
 body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
 /* the canvas holds the letter and, when open, the dots that line the card: it sits above the card, below the button */
-.bot__fab { position: relative; z-index: 3; width: 70px; height: 70px; border: 0; padding: 0; cursor: pointer; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12) 70%, transparent 72%);
-  box-shadow: 0 0 0 1px rgba(0, 133, 202, 0.22), 0 0 0 7px rgba(0, 133, 202, 0.06), 0 18px 40px -10px rgba(0, 70, 120, 0.35);
+.bot__fab { position: relative; z-index: 3; width: 60px; height: 60px; border: 0; padding: 0; cursor: pointer; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(160deg, #1aa3e6, #0085ca 55%, #006aa6);
+  box-shadow: 0 0 0 1px rgba(0, 133, 202, 0.25), 0 14px 32px -8px rgba(0, 90, 150, 0.55);
   transition: box-shadow 0.35s var(--ease), transform 0.35s var(--ease); }
-.bot__fab:hover { box-shadow: 0 0 0 1px rgba(0, 133, 202, 0.4), 0 0 0 12px rgba(0, 133, 202, 0.08), 0 26px 50px -10px rgba(0, 70, 120, 0.45); }
+.bot__fab:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(0, 133, 202, 0.35), 0 0 0 8px rgba(0, 133, 202, 0.1), 0 20px 40px -8px rgba(0, 90, 150, 0.6); }
 .bot__fab:active { transform: scale(0.94); }
-.ctc .bot__fab { background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05) 70%, transparent 72%); }
-.bot__mark { grid-area: 1 / 1; width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 8px 20px -8px rgba(0, 70, 120, 0.45); transition: transform 0.5s var(--ease), opacity 0.3s; }
-.bot__fab:hover .bot__mark { transform: translateY(-2px) scale(1.06); }
-.bot__fab-x { grid-area: 1 / 1; font-size: 30px; line-height: 1; color: var(--acc2); opacity: 0; transform: rotate(-90deg) scale(0.4); transition: opacity 0.3s, transform 0.5s var(--ease); }
-.bot.is-open .bot__mark { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.bot__ico { grid-area: 1 / 1; width: 28px; height: 28px; transition: transform 0.45s var(--ease), opacity 0.25s; }
+.bot.is-open .bot__ico { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.bot__fab-x { grid-area: 1 / 1; font-size: 30px; line-height: 1; color: #fff; opacity: 0; transform: rotate(-90deg) scale(0.4); transition: opacity 0.3s, transform 0.5s var(--ease); }
 .bot.is-open .bot__fab-x { opacity: 1; transform: none; }
 .bot__fab-lbl { position: absolute; right: calc(100% + 14px); top: 50%; translate: 6px -50%; white-space: nowrap; font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #fff; background: #101820; padding: 8px 12px; border-radius: 999px; opacity: 0; transition: opacity 0.3s, translate 0.3s var(--ease); pointer-events: none; }
 .bot__fab:hover .bot__fab-lbl { opacity: 1; translate: 0 -50%; }
@@ -469,7 +467,8 @@ body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
 .bot__foot a:hover { color: #0085ca; }
 @media (max-width: 760px) {
   .bot { right: 14px; bottom: 14px; }
-  .bot__fab { width: 60px; height: 60px; }
+  .bot__fab { width: 54px; height: 54px; }
+  .bot__ico { width: 25px; height: 25px; }
   .bot__fab-lbl { display: none; }
   .bot__scene { bottom: 72px; }
   .bot__panel { height: min(560px, calc(100svh - 110px)); }

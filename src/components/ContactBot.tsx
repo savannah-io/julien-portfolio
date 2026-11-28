@@ -175,7 +175,7 @@ export function ContactBot() {
         </section>
       </div>
       <button ref={fab} className="bot__fab" onClick={toggle} aria-expanded={open} aria-label={open ? 'Close chat' : 'Message Julien'} data-cursor={open ? 'Close' : 'Chat'}>
-        <svg className="bot__mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#ffffff" /><path d="M19 40a13 13 0 0 1 26 0v8H19z" fill="#101820" /><path d="M16 30c0-11 7-18 16-18s16 7 16 18v3H16z" fill="#0fa8dc" /><rect x="15" y="29" width="34" height="6" rx="3" fill="#38bfe8" /></svg>
+        <svg className="bot__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.9 3 3 6.5 3 10.8c0 2.3 1.1 4.3 3 5.7L5.2 21l4.4-2.1c.8.2 1.6.3 2.4.3 5.1 0 9-3.5 9-7.8S17.1 3 12 3z" fill="currentColor"/><circle cx="8.5" cy="10.8" r="1.2" fill="#0085ca"/><circle cx="12" cy="10.8" r="1.2" fill="#0085ca"/><circle cx="15.5" cy="10.8" r="1.2" fill="#0085ca"/></svg>
         <span className="bot__fab-x">×</span>
         <span className="bot__fab-lbl">Chat with J</span>
       </button>
