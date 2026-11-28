@@ -15,21 +15,9 @@ npm run preview    # serve dist/ at http://localhost:4173
 
 Needs Node 20+. WebGL is required for the 3D layer; without it the page still renders (static gradients, HTML headline in the contact section).
 
-## Deploy (Cloudflare Pages, free)
+## Deploy
 
-Option A, Git integration (recommended, redeploys on every push):
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-2. Build settings: framework **Vite**, build command `npm run build`, output directory `dist`, root directory `julien/portfolio`.
-3. Save and deploy → `https://julienmcclanahan.pages.dev`. Add `julienmcclanahan.com` under Custom domains later if wanted.
-
-Option B, upload once:
-```bash
-npm run build
-npx wrangler pages deploy dist --project-name julienmcclanahan
-```
-(or drag the `dist` folder into Workers & Pages → Create → Pages → Upload assets).
-
-Both give a `*.pages.dev` URL. Put that URL in the Matador form (website field) and on the resume.
+Live at **https://julienmcclanahan.com** (Cloudflare Pages, custom domain). Pages watches this repo's `main` branch and redeploys on every push: build `npm run build`, output `dist`.
 
 ## Where things live
 
