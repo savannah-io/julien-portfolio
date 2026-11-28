@@ -131,7 +131,7 @@ export function ContactBot() {
       if (W3F_KEY) {
         setTyping(true)
         fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ access_key: W3F_KEY, subject: `Portfolio chat: ${d.name}`, name: d.name, reach: d.reach, message: d.msg, from_name: 'J (portfolio chat)' }) })
+          body: JSON.stringify({ access_key: W3F_KEY, subject: `Portfolio chat: ${d.name}`, name: d.name, email: /@/.test(d.reach) ? d.reach.trim() : undefined, reach: d.reach, message: d.msg, from_name: 'J (portfolio chat)' }) })
           .then((r) => r.ok ? r.json() : Promise.reject(r))
           .then(() => { setTyping(false); say('Sent. Julien replies same day.', AGAIN, 200) })
           .catch(() => { setTyping(false); say("Couldn't send from here. Pick one:", SEND(), 200) })
