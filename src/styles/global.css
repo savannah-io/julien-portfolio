@@ -693,3 +693,17 @@ body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
   .mths__tabs .auto__tab.is-on { background: var(--fg); color: #fff; border-color: var(--fg); }
   .stk__row { gap: 6px; padding: 14px 0; }
 }
+
+/* ---------- phone workflow: a still diagram. a spine on the left, one row per step, branches side by side ---------- */
+.wfm { list-style: none; margin: 0; padding: 6px 0 6px 0; position: relative; display: grid; gap: 10px; }
+.wfm::before { content: ''; position: absolute; left: 11px; top: 10px; bottom: 10px; width: 2px; background: linear-gradient(to bottom, #37c2ee, rgba(55, 194, 238, 0.25)); border-radius: 2px; }
+.wfm__row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; position: relative; }
+.wfm__n { font-size: 10px; color: #37c2ee; background: #0b0f14; padding: 4px 0; width: 24px; text-align: center; line-height: 1; border: 1px solid rgba(55, 194, 238, 0.5); border-radius: 999px; margin-top: 7px; }
+.wfm__cells { display: flex; flex-wrap: wrap; gap: 6px; }
+.wfm__cell { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; border: 1px solid rgba(255, 255, 255, 0.22); background: #1a2431; color: #fff; border-radius: 12px; padding: 9px 12px; font-family: var(--mono); font-size: 12.5px; line-height: 1.25; text-align: left; cursor: pointer; }
+.wfm__cell i { font-style: normal; font-size: 9px; letter-spacing: 0.16em; color: #0085ca; font-weight: 700; }
+.wfm__cell--trigger { background: #0085ca; border-color: #37c2ee; }
+.wfm__cell--ai { background: #fff; color: #0b0f14; border-color: #fff; }
+.wfm__cell--data { background: #122a3d; border-color: rgba(55, 194, 238, 0.5); }
+.wfm__cell--logic { border-style: dashed; }
+.wfm__cell.is-on { outline: 2px solid #37c2ee; outline-offset: 1px; }

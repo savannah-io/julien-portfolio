@@ -140,7 +140,8 @@ function Diagram({ slug }: { slug: string }) {
       }))
     }
     const s = Math.max(cw < 700 ? 0.62 : 0.84, Math.min(1, (cw - 2) / W))
-    return { ns, at, edges, W, H, s, pans: W * s > cw + 2 }
+    const steps = Array.from({ length: nCols }, (_, c) => (cols.get(c) || []).sort((p, q2) => p.position[1] - q2.position[1]))
+    return { ns, at, edges, W, H, s, pans: W * s > cw + 2, steps }
   }, [wf, cw])
 
   const hot = hover ? lay?.edges.filter((e) => e.a === hover || e.b === hover) : []
@@ -172,7 +173,27 @@ function Diagram({ slug }: { slug: string }) {
 
   return (
     <div className="wfv" ref={box}>
-      {!lay ? <div className="wfv__load mono">Loading…</div> : (
+      {!lay ? <div className="wfv__load mono">Loading…</div> : cw < 700 ? (
+        <>
+          <ol className="wfm" aria-label={`${slug} workflow, step by step`}>
+            {lay.steps.map((st, i) => (
+              <li className="wfm__row" key={i}>
+                <span className="wfm__n mono">{String(i + 1).padStart(2, '0')}</span>
+                <div className="wfm__cells">
+                  {st.map((n) => { const f = family(n); return (
+                    <button key={n.name} className={`wfm__cell wfm__cell--${f} ${hover === n.name ? 'is-on' : ''}`} onClick={() => setHover(hover === n.name ? null : n.name)}>
+                      {n.name}{f === 'ai' && <i>AI</i>}
+                    </button>
+                  ) })}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="wfv__cap">
+            {hn ? <><b>{hn.name}</b><span>{LABEL[family(hn)]}{hn.notes ? ` · ${hn.notes}` : ''}</span></> : <><b>{lay.ns.length} nodes, {lay.steps.length} steps.</b><span>Tap a step to see what it is.</span></>}
+          </p>
+        </>
+      ) : (
         <>
           <div className={`wfv__scroll ${lay.pans ? "is-pans" : ""}`} data-lenis-prevent ref={strip} onPointerEnter={() => { touched.current = true }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <svg key={slug} className="wfv__svg" viewBox={`0 0 ${lay.W} ${lay.H}`} width={lay.W * lay.s} height={lay.H * lay.s} role="img" aria-label={`${slug} workflow diagram`}>
