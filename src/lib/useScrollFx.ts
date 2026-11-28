@@ -17,7 +17,7 @@ export function useScrollFx() {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
     if (!snap) window.scrollTo(0, 0)
     if (!reduced) {
-      lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.95 })
+      lenis = new Lenis({ lerp: 0.14, smoothWheel: true, wheelMultiplier: 0.95 })
       if (!snap) lenis.stop() // held until the preloader lets go; snapshots scroll freely
       lenis.on('scroll', ScrollTrigger.update)
       const tick = (t: number) => lenis?.raf(t * 1000)

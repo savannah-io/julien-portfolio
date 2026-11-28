@@ -121,7 +121,7 @@ function Cloud({ count, face }: { count: number; face: Face | null }) {
     u.uTime.value += snap ? 0.016 : d
     u.uPixelRatio.value = state.gl.getPixelRatio()
     u.uScale.value = size.width < 760 ? 10 : 13
-    u.uMorph.value = damp(u.uMorph.value, live.morph, 4, d)
+    u.uMorph.value = damp(u.uMorph.value, live.morph, 9, d)
     // the intro runs on a clock, not a damp: a fast blast needs the early part at full speed
     if (snap) u.uAssemble.value = 1
     else if (live.assemble > 0.5) u.uAssemble.value = Math.min(1, u.uAssemble.value + d / 1.7)
@@ -164,9 +164,9 @@ function Cloud({ count, face }: { count: number; face: Face | null }) {
     const MB = i1 === 4 && stage ? tmp.stage : small ? MOBILE[i1] : B
     tmp.o.lerpVectors(MA.o, MB.o, e)
     tmp.o.x += live.hide * 3.5
-    grp.current.position.lerp(tmp.o, 1 - Math.exp(-4 * d))
+    grp.current.position.lerp(tmp.o, 1 - Math.exp(-9 * d))
     const sc = THREE.MathUtils.lerp(MA.s, MB.s, e)
-    grp.current.scale.setScalar(damp(grp.current.scale.x, sc, 4, d))
+    grp.current.scale.setScalar(damp(grp.current.scale.x, sc, 9, d))
     // additive overlap grows as the cloud shrinks; keep the summed brightness in the range the tone mapper likes
     // the process chapter is text only: the cloud fades out and drifts off until the contact chapter calls it back
     u.uDim.value = THREE.MathUtils.lerp(MA.dim, MB.dim, e) * (1 - live.hide)
@@ -188,8 +188,8 @@ function Cloud({ count, face }: { count: number; face: Face | null }) {
     const look = -Math.atan2(grp.current.position.x, camera.position.z) * 0.75 * head
     const yaw = look + px * (0.25 + 0.3 * head) + Math.sin(t0 * 0.5) * 0.06 * head + live.turn * Math.PI * 2 * head
     const pitch = -py * (0.18 + 0.14 * head) + Math.sin(t0 * 0.37) * 0.03 * head
-    grp.current.rotation.y = damp(grp.current.rotation.y, ang + yaw, 6, d)
-    grp.current.rotation.x = damp(grp.current.rotation.x, tiltX + pitch, 6, d)
+    grp.current.rotation.y = damp(grp.current.rotation.y, ang + yaw, 11, d)
+    grp.current.rotation.x = damp(grp.current.rotation.x, tiltX + pitch, 11, d)
 
     // pointer → world on z=0 plane → group local
     tmp.v.set(px, py, 0.5).unproject(camera)

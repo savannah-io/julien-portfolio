@@ -614,7 +614,10 @@ body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
 .auto__note { margin: 0; font-size: 12.5px; color: var(--mute); }
 /* the diagram */
 .wfv { min-width: 0; display: grid; gap: 12px; }
-.wfv__scroll { overflow-x: auto; overflow-y: hidden; border-radius: 18px; background: #0f1721; border: 1px solid rgba(255, 255, 255, 0.1); background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px); background-size: 20px 20px; }
+.wfv__scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: grab; touch-action: pan-y; user-select: none; border-radius: 18px; background: #0f1721; border: 1px solid rgba(255, 255, 255, 0.1); background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px); background-size: 20px 20px; }
+.wfv__scroll::-webkit-scrollbar { display: none; }
+.wfv__scroll:active { cursor: grabbing; }
+.wfv__scroll.is-pans { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
 .wfv__svg { display: block; max-width: none; }
 .wfv__load { padding: 60px 20px; text-align: center; }
 .wfv__edge { stroke: rgba(255, 255, 255, 0.26); stroke-width: 1.5; fill: none; transition: stroke 0.25s, stroke-width 0.25s, opacity 0.25s; }
@@ -664,7 +667,7 @@ body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
 .auto__dlline b { color: #fff; font-weight: 600; }
 .auto__dlline .mono { display: block; margin-top: 6px; font-size: 11px; color: #37c2ee; }
 .swipe { display: none; }
-@media (max-width: 760px) { .auto__does { grid-template-columns: 1fr; gap: 0; margin-bottom: 36px; } .auto__does li { font-size: 22px; padding: 10px 0; } .auto__panel { padding: 18px; gap: 20px; } .auto__grid { grid-template-columns: 1fr; } .auto__card p, .auto__steps li { color: #fff; } .auto__lead { margin: 20px 0 22px; } }
+@media (max-width: 760px) { .auto__does { grid-template-columns: 1fr; gap: 0; margin-bottom: 36px; } .auto__does li { font-size: 22px; padding: 10px 0; } .auto__panel { padding: 18px; gap: 20px; } .auto__tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter) 6px; } .auto__tabs::-webkit-scrollbar { display: none; } .auto__tab { flex: 0 0 auto; } .auto__grid { grid-template-columns: 1fr; } .auto__card p, .auto__steps li { color: #fff; } .auto__lead { margin: 20px 0 22px; } }
 
 /* ---------- phones: shorter chapters. Card rows swipe sideways, the diagram pans, every chapter opens with a hard rule ---------- */
 @media (max-width: 760px) {
@@ -683,7 +686,6 @@ body.is-born .bot { opacity: 1; transition-delay: 1.4s; }
   .proc .swipe { padding: 0 var(--gutter) 24px; }
   .proc__hint { display: none; }
   .svc__row { padding: 24px 0; gap: 14px 16px; }
-  .wfv__scroll { max-height: 56svh; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .auto__panel { margin-bottom: 40px; }
   .mths { gap: 18px; }
   .mths__tabs { display: flex; flex-wrap: wrap; gap: 8px; }

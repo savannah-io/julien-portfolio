@@ -110,9 +110,8 @@ function Diagram({ slug }: { slug: string }) {
     for (const n of ns) { const r = rank.get(n.name) || 0; cols.set(r, [...(cols.get(r) || []), n]) }
     const nCols = Math.max(...cols.keys()) + 1
     const colW = NW + 64, gapY = 16, rowGap = 64
-    // a phone panel would fit one column per row and stack twenty rows: keep the desktop shape and let the box pan instead
-    const eff = cw < 700 ? 980 : cw
-    const perRow = Math.max(1, Math.min(nCols, Math.floor((eff - 48 + 64) / colW)))
+    // one row, left to right, like n8n's own canvas: wrapping made the wires loop back across the grid
+    const perRow = nCols
     const at = new Map<string, { x: number; y: number; row: number; rank: number }>()
     let rowTop = 24, rowH = 0, row = 0
     for (let c = 0; c < nCols; c++) {
@@ -140,18 +139,42 @@ function Diagram({ slug }: { slug: string }) {
         }
       }))
     }
-    return { ns, at, edges, W, H, s: cw < 700 ? 0.78 : 1 }
+    const s = Math.max(cw < 700 ? 0.62 : 0.84, Math.min(1, (cw - 2) / W))
+    return { ns, at, edges, W, H, s, pans: W * s > cw + 2 }
   }, [wf, cw])
 
   const hot = hover ? lay?.edges.filter((e) => e.a === hover || e.b === hover) : []
   const hotNodes = new Set(hover ? [hover, ...(hot || []).flatMap((e) => [e.a, e.b])] : [])
   const hn = hover && lay ? lay.ns.find((n) => n.name === hover) : null
+  // drag the strip sideways with a mouse or a finger; a drag of more than a few pixels is not a click on a node
+  const drag = useRef({ on: false, x: 0, left: 0, moved: false })
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => { const el = e.currentTarget; drag.current = { on: true, x: e.clientX, left: el.scrollLeft, moved: false }; el.setPointerCapture(e.pointerId) }
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => { const d = drag.current; if (!d.on) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 4) d.moved = true; e.currentTarget.scrollLeft = d.left - dx }
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => { drag.current.on = false; try { e.currentTarget.releasePointerCapture(e.pointerId) } catch {} }
+  // a strip wider than the panel drifts slowly to the right on its own, until the visitor touches it
+  const strip = useRef<HTMLDivElement>(null)
+  const touched = useRef(false)
+  useEffect(() => {
+    const el = strip.current
+    touched.current = false
+    if (!el || !lay?.pans || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.scrollLeft = 0
+    let raf = 0, last = 0
+    const tick = (t: number) => {
+      if (touched.current) return
+      const dt = last ? Math.min(50, t - last) : 16; last = t
+      el.scrollLeft += dt * 0.028
+      if (el.scrollLeft + el.clientWidth < el.scrollWidth - 1) raf = requestAnimationFrame(tick)
+    }
+    const start = window.setTimeout(() => { raf = requestAnimationFrame(tick) }, 1200)
+    return () => { window.clearTimeout(start); cancelAnimationFrame(raf) }
+  }, [lay])
 
   return (
     <div className="wfv" ref={box}>
       {!lay ? <div className="wfv__load mono">Loading…</div> : (
         <>
-          <div className="wfv__scroll" data-lenis-prevent>
+          <div className={`wfv__scroll ${lay.pans ? "is-pans" : ""}`} data-lenis-prevent ref={strip} onPointerEnter={() => { touched.current = true }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <svg key={slug} className="wfv__svg" viewBox={`0 0 ${lay.W} ${lay.H}`} width={lay.W * lay.s} height={lay.H * lay.s} role="img" aria-label={`${slug} workflow diagram`}>
               <defs>
                 {lay.edges.map((e, i) => <path key={e.k} id={`${slug}-e${i}`} d={e.d} fill="none" />)}
@@ -166,7 +189,7 @@ function Diagram({ slug }: { slug: string }) {
                 const p = lay.at.get(n.name)!, f = family(n)
                 const state = hover ? (hotNodes.has(n.name) ? 'is-hot' : 'is-dim') : ''
                 return (
-                  <g key={n.name} className={`wfv__n wfv__n--${f} ${state} ${hover === n.name ? 'is-on' : ''}`} style={{ animationDelay: `${p.rank * 70}ms` }} transform={`translate(${p.x},${p.y})`} onPointerEnter={() => setHover(n.name)} onPointerLeave={() => setHover(null)} onClick={() => setHover(n.name)}>
+                  <g key={n.name} className={`wfv__n wfv__n--${f} ${state} ${hover === n.name ? 'is-on' : ''}`} style={{ animationDelay: `${p.rank * 70}ms` }} transform={`translate(${p.x},${p.y})`} onPointerEnter={() => setHover(n.name)} onPointerLeave={() => setHover(null)} onClick={() => { if (!drag.current.moved) setHover(n.name) }}>
                     {hover === n.name && <rect className="wfv__halo" x="-6" y="-6" width={NW + 12} height={NH + 12} rx="18" />}
                     <rect width={NW} height={NH} rx="14" />
                     <circle cx="21" cy={NH / 2} r="5" className="wfv__pip" />
@@ -178,7 +201,7 @@ function Diagram({ slug }: { slug: string }) {
             </svg>
           </div>
           <p className="wfv__cap">
-            {hn ? <><b>{hn.name}</b><span>{LABEL[family(hn)]}{hn.notes ? ` · ${hn.notes}` : ''}</span></> : <><b>{lay.ns.length} nodes, {lay.edges.length} wires.</b><span>{lay.s < 1 ? 'Drag to pan. Tap a node to see what it touches.' : 'Hover a node to see what it touches.'}</span></>}
+            {hn ? <><b>{hn.name}</b><span>{LABEL[family(hn)]}{hn.notes ? ` · ${hn.notes}` : ''}</span></> : <><b>{lay.ns.length} nodes, {lay.edges.length} wires.</b><span>{lay.pans ? 'Drag sideways. ' : ''}{cw < 700 ? 'Tap' : 'Hover'} a node to see what it touches.</span></>}
           </p>
         </>
       )}
