@@ -1,0 +1,547 @@
+{
+ "name": "Lead Magnet Delivery",
+ "nodes": [
+  {
+   "id": "13ecdd3e-fa47-4558-a768-9c3b6b978900",
+   "name": "Opt-in Form",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "lead/magnet",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "836cc941-e13a-4457-a1ed-d5be4ac21304",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "5bfd49b8-fd23-4e6a-a538-5786c0536b2b",
+   "name": "Validate",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "      \nconst cleanEmail = (e) => { e = String(e ?? '').trim().toLowerCase(); return /^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e) ? e : ''; };\nconst domainOf = (u) => { const m = String(u ?? '').trim().toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#:\\s]+\\.[a-z]{2,})/); return m ? m[1] : ''; };\nconst FREE_MAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton|protonmail|gmx|msn)\\./;\nconst splitName = (n) => { const p = String(n ?? '').trim().split(/\\s+/).filter(Boolean); return { firstName: p[0] ?? '', lastName: p.slice(1).join(' ') }; };\nconst clip = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\n\n      const b = $json.body ?? {};\n      const email = cleanEmail(b.email);\n      const error = b.hp ? 'rejected' : !email ? 'A valid email is required' : null;\n      return { json: { valid: !error, error, cfg: $json.cfg, lead: { leadKey: email, email, ...splitName(b.name), company: clip(b.company, 200), website: domainOf(b.website) } } };"
+   }
+  },
+  {
+   "id": "a049640c-cf19-4dd3-a183-bf3113aa1819",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "097caa33-fb37-4ac2-af4c-77b0bb748b41",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "40d6aa83-52fa-4854-a147-23e50f5287fc",
+   "name": "Reply 200",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "69c8930c-7f19-4bfd-adf5-49ca4fce487c",
+   "name": "Reply 400",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    960,
+    200
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "fc6c459b-9651-4e4c-a5e8-4cb406798558",
+   "name": "Existing Lead",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.lead.leadKey }}"
+      }
+     ]
+    },
+    "limit": 1
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "fffe1457-5471-4462-a381-e547195b0532",
+   "name": "Merge With Existing",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { lead, cfg } = $('Validate').item.json;\nconst ex = $json;\nreturn {\n  json: {\n    ...lead,\n    firstName: lead.firstName || ex.firstName || '',\n    lastName: lead.lastName || ex.lastName || '',\n    company: lead.company || ex.company || '',\n    website: lead.website || ex.website || '',\n    source: ex.source ?? 'lead-magnet',\n    status: ex.status ?? 'new',\n    sequenceStep: ex.sequenceStep ?? 0,\n    unsubscribed: ex.unsubscribed ?? false,\n    isNew: ex.leadKey === undefined,\n    cfg,\n  },\n};"
+   }
+  },
+  {
+   "id": "af9f5b34-1e40-49c2-abdd-4340c653b62d",
+   "name": "Save Lead",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "upsert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.leadKey }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "leadKey": "={{ $json.leadKey }}",
+      "email": "={{ $json.email }}",
+      "firstName": "={{ $json.firstName }}",
+      "lastName": "={{ $json.lastName }}",
+      "company": "={{ $json.company }}",
+      "website": "={{ $json.website }}",
+      "source": "={{ $json.source }}",
+      "status": "={{ $json.status }}",
+      "sequenceStep": "={{ $json.sequenceStep }}",
+      "unsubscribed": "={{ $json.unsubscribed }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "leadKey",
+       "displayName": "leadKey",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "email",
+       "displayName": "email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "firstName",
+       "displayName": "firstName",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "lastName",
+       "displayName": "lastName",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "company",
+       "displayName": "company",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "website",
+       "displayName": "website",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sequenceStep",
+       "displayName": "sequenceStep",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "unsubscribed",
+       "displayName": "unsubscribed",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "boolean",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "7a602125-4a6f-4f8d-a419-4d0587a14f31",
+   "name": "Delivery Email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const l = $('Merge With Existing').item.json;\nconst cfg = l.cfg;\nconst text = [\n  'Hi ' + (l.firstName || 'there') + ',',\n  'Here is your copy of \"' + cfg.leadMagnet.title + '\":\\n' + cfg.leadMagnet.url,\n  'If you want a second pair of eyes on how it applies to your business, grab a time here: ' + cfg.calendarUrl,\n  cfg.senderName,\n].join('\\n\\n');\nreturn { json: { to: l.email, subject: 'Your copy of ' + cfg.leadMagnet.title, text, context: { lead: { email: l.email, firstName: l.firstName, isNew: l.isNew } } } };"
+   }
+  },
+  {
+   "id": "5969814b-33bf-4d14-a8d9-3bc28f4663b1",
+   "name": "Email The Download",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "b9c3f061-380a-4568-ad2d-ed5f8d9bbafb",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { lead, email } = $json;\nreturn { json: { type: 'lead.magnet', severity: 'info', title: 'Lead magnet opt-in: ' + lead.email + (lead.isNew ? ' (new lead)' : ' (existing lead)'), message: email.sent ? 'Download email sent.' : 'Download email FAILED: ' + email.error, workflow: $workflow.name } };"
+   }
+  },
+  {
+   "id": "2641a6a7-dd81-4bcf-a5a4-aecf28e183a9",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Opt-in Form": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Validate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validate": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Reply 200",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 400",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply 200": {
+   "main": [
+    [
+     {
+      "node": "Existing Lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Existing Lead": {
+   "main": [
+    [
+     {
+      "node": "Merge With Existing",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Merge With Existing": {
+   "main": [
+    [
+     {
+      "node": "Save Lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Lead": {
+   "main": [
+    [
+     {
+      "node": "Delivery Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Delivery Email": {
+   "main": [
+    [
+     {
+      "node": "Email The Download",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Email The Download": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

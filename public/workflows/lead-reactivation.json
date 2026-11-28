@@ -1,0 +1,548 @@
+{
+ "name": "Cold Lead Reactivation",
+ "nodes": [
+  {
+   "id": "deedc842-8c62-4be6-a9e8-5426d0901d95",
+   "name": "Mondays 10:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 10 * * 1"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "89305443-5264-4662-a376-de5857b4295d",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "outreach/reactivate/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "982e621c-53ff-48f0-a7b8-00df12bb8392",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "8b3471d4-edeb-4a37-ab39-db1af7e829c7",
+   "name": "Contacted Leads",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "status",
+       "condition": "eq",
+       "keyValue": "contacted"
+      },
+      {
+       "keyName": "email",
+       "condition": "isNotEmpty"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "a4a28c86-0af4-4a53-ab3a-2a036eaf5a64",
+   "name": "Gone Cold",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nconst cutoff = Date.now() - (cfg.outreach.reactivateAfterDays ?? 60) * 86400000;\nreturn $input.all().map((i) => i.json)\n  .filter((l) => l.leadKey && !l.unsubscribed && (l.sequenceStep ?? 0) >= cfg.outreach.maxSteps && l.lastContactedAt && new Date(l.lastContactedAt).getTime() < cutoff && !l.lastReplyAt)\n  .slice(0, 20)\n  .map((lead) => ({ json: { lead, cfg } }));"
+   }
+  },
+  {
+   "id": "798732a7-05d9-4dc4-a394-c45b8995e95b",
+   "name": "Reactivation Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { lead, cfg } = $json;\nreturn {\n  json: {\n    effort: 'medium',\n    system:\n      'You write re-engagement emails for ' + cfg.senderName + ' at ' + cfg.company + '.\\nWhat we sell: ' + cfg.offer + '\\nVoice: ' + cfg.tone + '\\n\\n' +\n      'This person received our outreach a couple of months ago and never replied. Write one new email that earns a reply on its own: lead with something useful or a fresh angle relevant to their business, not a reminder that we emailed before. ' +\n      'Plain text, 50-90 words, one low-pressure question at the end, no guilt, no invented facts or results. End with just the sender name. Never add an unsubscribe line.',\n    prompt: 'Lead:\\n' + JSON.stringify({ firstName: lead.firstName, company: lead.company, industry: lead.industry, city: lead.city, research: lead.research, lastContactedAt: lead.lastContactedAt }, null, 2),\n    schema: { type: 'object', properties: { subject: { type: 'string' }, body: { type: 'string' } }, required: ['subject', 'body'], additionalProperties: false },\n    context: { lead: { leadKey: lead.leadKey, email: lead.email, firstName: lead.firstName, lastName: lead.lastName, sequenceStep: lead.sequenceStep }, cfg },\n  },\n};"
+   }
+  },
+  {
+   "id": "0506e894-22b0-4ed2-adb6-fdb32aea6d1e",
+   "name": "Write Email",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "8b0088da-463f-40ec-a637-5013a6a0a5f4",
+   "name": "Queue Email",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "leadKey": "={{ $json.lead.leadKey }}",
+      "toEmail": "={{ $json.lead.email }}",
+      "toName": "={{ [$json.lead.firstName, $json.lead.lastName].filter(Boolean).join(' ') }}",
+      "subject": "={{ $json.ai.data.subject }}",
+      "body": "={{ $json.ai.data.body }}",
+      "step": "={{ ($json.lead.sequenceStep ?? 0) + 1 }}",
+      "status": "={{ $json.cfg.outreach.autoApprove ? 'approved' : 'pending_approval' }}",
+      "sendAfter": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "leadKey",
+       "displayName": "leadKey",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "toEmail",
+       "displayName": "toEmail",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "toName",
+       "displayName": "toName",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "subject",
+       "displayName": "subject",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "body",
+       "displayName": "body",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "step",
+       "displayName": "step",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sendAfter",
+       "displayName": "sendAfter",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "4c0d5a6f-df41-4751-ab72-f42cfd98bd03",
+   "name": "Mark Lead Drafted",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.leadKey }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "reactivation_drafted"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "8bd46877-c9fe-478d-aef7-b7ec4eabe342",
+   "name": "Approval Item",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nreturn $('Queue Email').all().map((i) => ({ json: { ...i.json, cfg } }));"
+   }
+  },
+  {
+   "id": "fca7f411-eee7-4d68-a237-988f9c82b34e",
+   "name": "Sign Approval Link",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'outreach:' + $json.id }}",
+    "dataPropertyName": "token",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "4addb26e-6f30-48bb-a148-69c3e13e5fb9",
+   "name": "Approval Digest",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const rows = $input.all().map((i) => i.json);\nif (!rows.length) return [];\nconst cfg = rows[0].cfg;\nconst link = (r, action) => cfg.runtime.publicBaseUrl + 'webhook/approve?kind=outreach&id=' + r.id + '&action=' + action + '&t=' + r.token;\nconst pending = rows.filter((r) => r.status === 'pending_approval').length;\nreturn [{\n  json: {\n    type: 'outreach.drafted',\n    severity: pending ? 'warning' : 'info',\n    title: rows.length + ' reactivation email' + (rows.length === 1 ? '' : 's') + ' drafted' + (pending ? ' - approval needed' : ''),\n    message: rows.map((r) => ['To: ' + r.toEmail, 'Subject: ' + r.subject, r.body, r.status === 'pending_approval' ? 'Approve: ' + link(r, 'approve') + '\\nReject: ' + link(r, 'reject') : '(auto-approved)'].join('\\n')).join('\\n\\n----------\\n\\n'),\n    workflow: $workflow.name,\n  },\n}];"
+   }
+  },
+  {
+   "id": "6809271a-add5-4ba3-a620-fc558e6a4463",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Mondays 10:00": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Contacted Leads",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Contacted Leads": {
+   "main": [
+    [
+     {
+      "node": "Gone Cold",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gone Cold": {
+   "main": [
+    [
+     {
+      "node": "Reactivation Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reactivation Prompt": {
+   "main": [
+    [
+     {
+      "node": "Write Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Email": {
+   "main": [
+    [
+     {
+      "node": "Queue Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Queue Email": {
+   "main": [
+    [
+     {
+      "node": "Mark Lead Drafted",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mark Lead Drafted": {
+   "main": [
+    [
+     {
+      "node": "Approval Item",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approval Item": {
+   "main": [
+    [
+     {
+      "node": "Sign Approval Link",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sign Approval Link": {
+   "main": [
+    [
+     {
+      "node": "Approval Digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approval Digest": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

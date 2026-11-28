@@ -1,0 +1,380 @@
+{
+ "name": "Social Post Scheduler + Publisher",
+ "nodes": [
+  {
+   "id": "22d6f40d-bcc7-4cf5-a4f6-d73731421808",
+   "name": "Every 15 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "*/15 * * * *"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "29ec5285-f14a-4da4-a0da-c9be763fc4e4",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "social/publish/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "c66e21e4-423d-4e07-a67e-2a9f0e253bec",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "01fb7079-3acb-4e1b-a002-816f220aa0ef",
+   "name": "Approved Posts",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "social_posts"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "status",
+       "condition": "eq",
+       "keyValue": "approved"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "cf36b3db-d3e3-4df5-ad81-a172d280568b",
+   "name": "Due Posts",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const now = Date.now();\nreturn $input.all().map((i) => i.json)\n  .filter((p) => p.id !== undefined && (!p.scheduledFor || new Date(p.scheduledFor).getTime() <= now))\n  .sort((a, b) => new Date(a.scheduledFor ?? 0) - new Date(b.scheduledFor ?? 0))\n  .slice(0, 5)\n  .map((p) => ({ json: { platform: p.platform, content: p.content, context: { row: { id: p.id, platform: p.platform, content: p.content } } } }));"
+   }
+  },
+  {
+   "id": "46a4e7b6-99b5-43a0-af96-c8c792e55416",
+   "name": "Publish",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCorePublishSocial",
+     "cachedResultName": "Core - Publish Social"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "3f068236-4741-4435-a476-cab4746bbe81",
+   "name": "Record Result",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "social_posts"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "id",
+       "condition": "eq",
+       "keyValue": "={{ $json.row.id }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "={{ $json.publish.ok ? 'published' : 'failed' }}",
+      "publishedAt": "={{ $json.publish.ok ? $now.toISO() : null }}",
+      "mode": "={{ $json.publish.mode }}",
+      "externalId": "={{ $json.publish.externalId ?? '' }}",
+      "error": "={{ $json.publish.error ?? '' }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "publishedAt",
+       "displayName": "publishedAt",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "mode",
+       "displayName": "mode",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "externalId",
+       "displayName": "externalId",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "error",
+       "displayName": "error",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "8ce2905b-d47c-4050-abbb-e24c3b698b7c",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const rows = $input.all().map((i) => i.json);\nif (!rows.length) return [];\nconst failed = rows.filter((r) => r.status === 'failed');\nconst dry = rows.filter((r) => r.mode === 'dry_run' && r.status === 'published').length;\nreturn [{\n  json: {\n    type: 'post.published',\n    severity: failed.length ? 'error' : 'success',\n    title: (rows.length - failed.length) + ' post' + (rows.length - failed.length === 1 ? '' : 's') + ' published' + (dry ? ' (' + dry + ' dry run)' : '') + (failed.length ? ', ' + failed.length + ' failed' : ''),\n    message: rows.map((r) => r.platform.toUpperCase() + ' [' + (r.status === 'failed' ? 'FAILED: ' + r.error : r.mode) + ']: ' + r.content.slice(0, 140)).join('\\n\\n'),\n    workflow: $workflow.name,\n  },\n}];"
+   }
+  },
+  {
+   "id": "f2bea718-3200-499b-aad9-8528af421945",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Every 15 minutes": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Approved Posts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approved Posts": {
+   "main": [
+    [
+     {
+      "node": "Due Posts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due Posts": {
+   "main": [
+    [
+     {
+      "node": "Publish",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Publish": {
+   "main": [
+    [
+     {
+      "node": "Record Result",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Record Result": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

@@ -1,0 +1,1132 @@
+{
+ "name": "Outreach Sequence Sender",
+ "nodes": [
+  {
+   "id": "e72611e0-7d14-4e37-ad87-4d0758697bfe",
+   "name": "Every 15 min (business hours)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "*/15 8-17 * * 1-5"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "c284505a-7efc-4a45-a2f9-d2ed479b857a",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "outreach/send/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "ce538205-90eb-4f36-a89b-9372589e0c91",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "18212e9a-bbdf-4a75-aee2-85014b1e8075",
+   "name": "Sent Today",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "status",
+       "condition": "eq",
+       "keyValue": "sent"
+      },
+      {
+       "keyName": "sentAt",
+       "condition": "gte",
+       "keyValue": "={{ $now.startOf('day').toISO() }}"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "cc2c90c9-e068-4bf0-a81a-865752efdebd",
+   "name": "Approved Queue",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "status",
+       "condition": "eq",
+       "keyValue": "approved"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "023eb158-51e2-41ae-ae1f-c4c0bd541e90",
+   "name": "Due & Under Cap",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nconst sentToday = $('Sent Today').all().filter((i) => i.json.id !== undefined).length;\nconst remaining = Math.max(0, cfg.outreach.dailyCap - sentToday);\nconst now = Date.now();\nreturn $input\n  .all()\n  .map((i) => i.json)\n  .filter((q) => q.id !== undefined && (!q.sendAfter || new Date(q.sendAfter).getTime() <= now))\n  .sort((a, b) => a.step - b.step || a.id - b.id)\n  .slice(0, remaining)\n  .map((q) => ({ json: { q, cfg } }));"
+   }
+  },
+  {
+   "id": "36ec779f-8403-4566-aaa3-5e77add4e0bd",
+   "name": "Lead For Email",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.q.leadKey }}"
+      }
+     ]
+    },
+    "limit": 1
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "41a88244-676e-4d02-ad6c-8000640c8a38",
+   "name": "Guard",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { q, cfg } = $('Due & Under Cap').item.json;\nconst lead = $json;\nlet reason = null;\nif (lead.leadKey === undefined) reason = 'lead no longer exists';\nelse if (lead.unsubscribed) reason = 'lead unsubscribed';\nelse if (['replied', 'meeting', 'client', 'lost', 'unsubscribed'].includes(lead.status)) reason = 'lead status is ' + lead.status;\nreturn { json: { q, cfg, lead: { leadKey: lead.leadKey, firstName: lead.firstName, company: lead.company, research: lead.research }, sendable: !reason, reason } };"
+   }
+  },
+  {
+   "id": "8f96cca3-e4b7-4ea9-a7e0-0efced2f474a",
+   "name": "Sendable?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "d0390680-fc6d-493a-a8d4-4c5acea83074",
+       "leftValue": "={{ $json.sendable }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "ea5f82bd-d487-4e7d-a226-4159b991f088",
+   "name": "Mark Skipped",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "id",
+       "condition": "eq",
+       "keyValue": "={{ $json.q.id }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "skipped",
+      "error": "={{ $json.reason }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "error",
+       "displayName": "error",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "b2ba0fdb-19e3-49ca-a075-4ebb1f25cc81",
+   "name": "Sign Unsubscribe Link",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    1920,
+    200
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'lead:' + $json.q.leadKey }}",
+    "dataPropertyName": "token",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "f35fba19-e293-4cb3-a48a-cc85fa87d27c",
+   "name": "Compose",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { q, cfg, lead, token } = $json;\nconst unsubscribe = cfg.runtime.publicBaseUrl + 'webhook/unsubscribe?k=' + encodeURIComponent(q.leadKey) + '&t=' + token;\nconst footer = ['--', cfg.company + ' - ' + cfg.postalAddress, 'Not relevant? Unsubscribe: ' + unsubscribe].join('\\n');\nreturn { json: { to: q.toEmail, subject: q.subject, text: q.body.trim() + '\\n\\n' + footer, context: { q, cfg, lead } } };"
+   }
+  },
+  {
+   "id": "18d44e0d-03a4-409b-a13d-9a8373be3084",
+   "name": "Send Email",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "69b726ad-81b0-42e3-a8a9-387f3f7a3168",
+   "name": "Sent?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "3c08f635-73bf-4951-ace0-59582c481151",
+       "leftValue": "={{ $json.email.sent }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "c74511b7-57c8-4b4d-aabe-62c5eb2375ff",
+   "name": "Mark Failed",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "id",
+       "condition": "eq",
+       "keyValue": "={{ $json.q.id }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "failed",
+      "error": "={{ $json.email.error }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "error",
+       "displayName": "error",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "a06b6393-2d64-4f4c-a9d2-e5d513d32de1",
+   "name": "Mark Sent",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    200
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "id",
+       "condition": "eq",
+       "keyValue": "={{ $json.q.id }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "sent",
+      "sentAt": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sentAt",
+       "displayName": "sentAt",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "bbbe7767-7e51-489b-ae19-4c3a64ab3616",
+   "name": "Update Lead",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3120,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.leadKey }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "contacted",
+      "sequenceStep": "={{ $json.step }}",
+      "lastContactedAt": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sequenceStep",
+       "displayName": "sequenceStep",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "lastContactedAt",
+       "displayName": "lastContactedAt",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "16c755b6-0962-49cf-a5b0-5185fab26ab0",
+   "name": "Sent Summary",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3360,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const sent = $('Mark Sent').all().map((i) => i.json);\nif (!sent.length) return [];\nreturn [{ json: { type: 'outreach.sent', severity: 'success', title: sent.length + ' outreach email' + (sent.length === 1 ? '' : 's') + ' sent', message: sent.map((s) => 'Step ' + s.step + ' -> ' + s.toEmail + ': ' + s.subject).join('\\n'), workflow: $workflow.name } }];"
+   }
+  },
+  {
+   "id": "c90173c5-664c-4141-a45f-05a4290b93a4",
+   "name": "Notify Sent",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    3600,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "95f3bcb1-dada-43ba-a228-e7e0339d40f3",
+   "name": "Follow-up Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3360,
+    200
+   ],
+   "parameters": {
+    "jsCode": "const out = [];\nfor (const item of $('Sent?').all()) {\n  const { q, cfg, lead, email } = item.json;\n  if (!email.sent || q.step >= cfg.outreach.maxSteps) continue;\n  const next = q.step + 1;\n  const last = next >= cfg.outreach.maxSteps;\n  out.push({\n    json: {\n      effort: 'low',\n      system:\n        'You write follow-up emails for ' + cfg.senderName + ' at ' + cfg.company + '.\\nWhat we sell: ' + cfg.offer + '\\nVoice: ' + cfg.tone + '\\n\\n' +\n        'Rules: plain text, 40-80 words, reads as a reply in the same thread, adds one new useful angle instead of repeating the first email, no guilt-tripping (\"just bumping this\"), no invented facts. ' +\n        'End with just the sender name. Never add an unsubscribe line.',\n      prompt:\n        'Write follow-up #' + (next - 1) + (last ? ' - the last one: a polite close-the-loop note that makes it easy to say \"not now\"' : '') + '.\\n\\n' +\n        'Previous email we sent:\\nSubject: ' + q.subject + '\\n' + q.body + '\\n\\nLead: ' + JSON.stringify(lead),\n      schema: { type: 'object', properties: { body: { type: 'string' } }, required: ['body'], additionalProperties: false },\n      context: { q, cfg, next },\n    },\n  });\n}\nreturn out;"
+   }
+  },
+  {
+   "id": "e8678501-6efc-4286-a7ed-b10b933fd856",
+   "name": "Write Follow-up",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    3600,
+    200
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "bf238fef-6df5-4481-a226-8dd184a3d1a6",
+   "name": "Queue Follow-up",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3840,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "leadKey": "={{ $json.q.leadKey }}",
+      "toEmail": "={{ $json.q.toEmail }}",
+      "toName": "={{ $json.q.toName }}",
+      "subject": "={{ $json.q.subject.startsWith('Re: ') ? $json.q.subject : 'Re: ' + $json.q.subject }}",
+      "body": "={{ $json.ai.data.body }}",
+      "step": "={{ $json.next }}",
+      "status": "={{ $json.cfg.outreach.autoApprove ? 'approved' : 'pending_approval' }}",
+      "sendAfter": "={{ $now.plus({ days: $json.cfg.outreach.followUpDays[$json.next - 2] ?? 7 }).toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "leadKey",
+       "displayName": "leadKey",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "toEmail",
+       "displayName": "toEmail",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "toName",
+       "displayName": "toName",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "subject",
+       "displayName": "subject",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "body",
+       "displayName": "body",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "step",
+       "displayName": "step",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sendAfter",
+       "displayName": "sendAfter",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "bec8e0e3-5a91-4a0e-a067-1a5108fcc8b2",
+   "name": "Approval Item",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    4080,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nreturn $input.all().map((i) => ({ json: { ...i.json, cfg } }));"
+   }
+  },
+  {
+   "id": "78bd8361-1f7b-4d11-a0c0-746ef14bcaed",
+   "name": "Sign Approval Link",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    4320,
+    0
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'outreach:' + $json.id }}",
+    "dataPropertyName": "token",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "337b8b77-68d6-40d4-a843-98833ef7b648",
+   "name": "Follow-up Digest",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    4560,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r.status === 'pending_approval');\nif (!rows.length) return [];\nconst cfg = rows[0].cfg;\nconst link = (r, action) => cfg.runtime.publicBaseUrl + 'webhook/approve?kind=outreach&id=' + r.id + '&action=' + action + '&t=' + r.token;\nreturn [\n  {\n    json: {\n      type: 'outreach.drafted',\n      severity: 'warning',\n      title: rows.length + ' follow-up' + (rows.length === 1 ? '' : 's') + ' drafted - approval needed',\n      message: rows.map((r) => ['To: ' + r.toEmail + ' (step ' + r.step + ', sends after ' + String(r.sendAfter).slice(0, 10) + ')', 'Subject: ' + r.subject, r.body, 'Approve: ' + link(r, 'approve') + '\\nReject: ' + link(r, 'reject')].join('\\n')).join('\\n\\n----------\\n\\n'),\n      workflow: $workflow.name,\n    },\n  },\n];"
+   }
+  },
+  {
+   "id": "15fa61fd-b05b-4425-a7d2-ee3a51eb6f6a",
+   "name": "Notify Follow-ups",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    4800,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Every 15 min (business hours)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Sent Today",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sent Today": {
+   "main": [
+    [
+     {
+      "node": "Approved Queue",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approved Queue": {
+   "main": [
+    [
+     {
+      "node": "Due & Under Cap",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due & Under Cap": {
+   "main": [
+    [
+     {
+      "node": "Lead For Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Lead For Email": {
+   "main": [
+    [
+     {
+      "node": "Guard",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Guard": {
+   "main": [
+    [
+     {
+      "node": "Sendable?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sendable?": {
+   "main": [
+    [
+     {
+      "node": "Sign Unsubscribe Link",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Mark Skipped",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sign Unsubscribe Link": {
+   "main": [
+    [
+     {
+      "node": "Compose",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Compose": {
+   "main": [
+    [
+     {
+      "node": "Send Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send Email": {
+   "main": [
+    [
+     {
+      "node": "Sent?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sent?": {
+   "main": [
+    [
+     {
+      "node": "Mark Sent",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Mark Failed",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mark Sent": {
+   "main": [
+    [
+     {
+      "node": "Update Lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Update Lead": {
+   "main": [
+    [
+     {
+      "node": "Sent Summary",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Follow-up Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sent Summary": {
+   "main": [
+    [
+     {
+      "node": "Notify Sent",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Follow-up Prompt": {
+   "main": [
+    [
+     {
+      "node": "Write Follow-up",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Follow-up": {
+   "main": [
+    [
+     {
+      "node": "Queue Follow-up",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Queue Follow-up": {
+   "main": [
+    [
+     {
+      "node": "Approval Item",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approval Item": {
+   "main": [
+    [
+     {
+      "node": "Sign Approval Link",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sign Approval Link": {
+   "main": [
+    [
+     {
+      "node": "Follow-up Digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Follow-up Digest": {
+   "main": [
+    [
+     {
+      "node": "Notify Follow-ups",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

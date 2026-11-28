@@ -1,0 +1,477 @@
+{
+ "name": "Weekly Content Idea Generator",
+ "nodes": [
+  {
+   "id": "c953e775-f12a-453e-a7ce-313fcaaa157c",
+   "name": "Mondays 07:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 7 * * 1"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "12e176da-4630-4061-a72f-4d43c61562e3",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "content/ideas/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "3c3c87d0-ad47-4e90-a819-aea243e8a612",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "58ced6d0-6c57-4b98-a14d-f3eee5490b86",
+   "name": "Search Plan",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $input.first().json.cfg;\nconst since = Math.floor(Date.now() / 1000) - 7 * 86400;\nconst plan = [];\nfor (const kw of cfg.nicheKeywords ?? []) {\n  const q = encodeURIComponent(kw);\n  plan.push({ source: 'hackernews', keyword: kw, url: 'https://hn.algolia.com/api/v1/search?query=' + q + '&tags=story&hitsPerPage=8&numericFilters=created_at_i>' + since });\n  plan.push({ source: 'google-news', keyword: kw, url: 'https://news.google.com/rss/search?q=' + q + '%20when%3A7d&hl=en-US&gl=US&ceid=US:en' });\n}\nreturn plan.map((p) => ({ json: p }));"
+   }
+  },
+  {
+   "id": "604d3cc6-48e5-4279-aed6-aa401eff64aa",
+   "name": "Fetch Source",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "={{ $json.url }}",
+    "options": {
+     "timeout": 20000,
+     "response": {
+      "response": {
+       "neverError": true,
+       "responseFormat": "text"
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "user-agent",
+       "value": "GrowthTemplates/1.0 (self-hosted n8n)"
+      }
+     ]
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "adbaf56f-841c-46ad-ae6e-2040d8f3d3f7",
+   "name": "Collect Headlines",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "jsCode": "    \nconst parseFeed = (xml) => {\n  const un = (s) => String(s ?? '').replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"').replace(/&#0?39;|&apos;/g, \"'\").replace(/&amp;/g, '&');\n  const strip = (s) => un(s).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ').trim();\n  const tag = (block, name) => (block.match(new RegExp('<' + name + '(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</' + name + '>', 'i')) || [])[1] ?? '';\n  const blocks = String(xml ?? '').match(/<(item|entry)[\\s>][\\s\\S]*?<\\/\\1>/gi) || [];\n  return blocks.map((b) => {\n    const link = strip(tag(b, 'link')) || (b.match(/<link[^>]+href=[\"']([^\"']+)[\"']/i) || [])[1] || '';\n    const date = strip(tag(b, 'pubDate') || tag(b, 'published') || tag(b, 'updated') || tag(b, 'dc:date'));\n    const ts = Date.parse(date);\n    return { title: strip(tag(b, 'title')), url: un(link).trim(), summary: strip(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content')).slice(0, 600), publishedAt: isNaN(ts) ? null : new Date(ts).toISOString() };\n  }).filter((p) => p.title && p.url);\n};\n\n    \nconst extractPosts = (plan, fetched, perSource = 10) => {\n  const posts = [];\n  fetched.forEach((item, idx) => {\n    const p = plan[idx];\n    const raw = item.json.data;\n    if (!p || typeof raw !== 'string') return; // this source failed - skip it, keep the rest\n    if (p.source === 'hackernews') {\n      let hits = [];\n      try { hits = JSON.parse(raw).hits ?? []; } catch (e) {}\n      for (const h of hits.slice(0, perSource)) {\n        const text = String(h.comment_text ?? h.story_text ?? '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, \"'\").replace(/&#x2F;/g, '/').replace(/&quot;/g, '\"').replace(/&amp;/g, '&').replace(/\\s+/g, ' ').trim();\n        posts.push({ url: 'https://news.ycombinator.com/item?id=' + h.objectID, title: String(h.title ?? h.story_title ?? 'Hacker News comment').slice(0, 200), text: text.slice(0, 1200), source: 'hackernews', keyword: p.keyword, publishedAt: h.created_at ?? null, points: h.points ?? 0 });\n      }\n    } else {\n      for (const f of parseFeed(raw).slice(0, perSource)) posts.push({ url: f.url, title: f.title.slice(0, 200), text: f.summary, source: p.label ?? p.source, keyword: p.keyword, publishedAt: f.publishedAt, points: 0 });\n    }\n  });\n  const seen = new Set();\n  return posts.filter((p) => !seen.has(p.url) && seen.add(p.url));\n};\n\n    const plan = $('Search Plan').all().map((i) => i.json);\n    const posts = extractPosts(plan, $input.all(), 8).sort((a, b) => b.points - a.points).slice(0, 30);\n    return [{ json: { headlines: posts.map((p) => ({ title: p.title, url: p.url, keyword: p.keyword, source: p.source })) } }];"
+   }
+  },
+  {
+   "id": "1b335228-323e-4dfa-a604-3d586b4dd9bb",
+   "name": "Ideas Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nconst { headlines } = $json;\nreturn {\n  json: {\n    effort: 'medium',\n    system:\n      'You are the content strategist for ' + cfg.company + '.\\nWhat we sell: ' + cfg.offer + '\\nAudience: ' + cfg.icp + '\\nVoice: ' + cfg.tone + '\\n\\n' +\n      'Propose content ideas our audience would stop scrolling for and that lead naturally toward what we sell. Each idea needs a specific point of view - no \"5 tips\" filler. ' +\n      'Tie an idea to one of the supplied headlines when it genuinely fits (copy its title and url exactly into sourceTitle/sourceUrl); otherwise leave both as empty strings. Never invent a source.',\n    prompt:\n      (headlines.length ? 'This week in our niche:\\n' + headlines.map((h, i) => (i + 1) + '. ' + h.title + ' [' + h.keyword + '] ' + h.url).join('\\n') : 'No fresh headlines were found this week - work from the niche keywords alone: ' + (cfg.nicheKeywords ?? []).join(', ')) +\n      '\\n\\nReturn exactly 10 ideas.',\n    schema: {\n      type: 'object',\n      properties: {\n        ideas: {\n          type: 'array',\n          items: {\n            type: 'object',\n            properties: {\n              title: { type: 'string' },\n              hook: { type: 'string' },\n              angle: { type: 'string' },\n              format: { type: 'string', enum: ['linkedin post', 'short video', 'carousel', 'x thread', 'blog article', 'email newsletter', 'case study'] },\n              keyword: { type: 'string' },\n              sourceTitle: { type: 'string' },\n              sourceUrl: { type: 'string' },\n            },\n            required: ['title', 'hook', 'angle', 'format', 'keyword', 'sourceTitle', 'sourceUrl'],\n            additionalProperties: false,\n          },\n        },\n      },\n      required: ['ideas'],\n      additionalProperties: false,\n    },\n    context: { headlineCount: headlines.length },\n  },\n};"
+   }
+  },
+  {
+   "id": "032e9ece-4f88-4bf7-a3e5-1dfe4c0b6b32",
+   "name": "Generate Ideas",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "7287ffa0-a426-4efe-a253-939b9b713055",
+   "name": "Idea Rows",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return ($input.first().json.ai.data.ideas ?? []).slice(0, 12).map((i) => ({ json: i }));"
+   }
+  },
+  {
+   "id": "03532705-ab56-490e-a0e8-e74ad658c8c8",
+   "name": "Save Idea",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "content_ideas"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "title": "={{ $json.title }}",
+      "hook": "={{ $json.hook }}",
+      "angle": "={{ $json.angle }}",
+      "format": "={{ $json.format }}",
+      "keyword": "={{ $json.keyword }}",
+      "sourceUrl": "={{ $json.sourceUrl }}",
+      "sourceTitle": "={{ $json.sourceTitle }}",
+      "status": "new"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "title",
+       "displayName": "title",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "hook",
+       "displayName": "hook",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "angle",
+       "displayName": "angle",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "format",
+       "displayName": "format",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "keyword",
+       "displayName": "keyword",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sourceUrl",
+       "displayName": "sourceUrl",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sourceTitle",
+       "displayName": "sourceTitle",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "a73dd579-4b5c-4de5-a8ed-6127cfd2301a",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const ideas = $input.all().map((i) => i.json);\nif (!ideas.length) return [];\nconst n = $('Collect Headlines').first().json.headlines.length;\nreturn [{\n  json: {\n    type: 'content.ideas',\n    severity: 'info',\n    title: ideas.length + ' content ideas for this week',\n    message: 'Based on ' + n + ' headlines from your niche.\\n\\n' + ideas.map((x, i) => (i + 1) + '. ' + x.title + ' (' + x.format + ')\\n   Hook: ' + x.hook + '\\n   Angle: ' + x.angle + (x.sourceUrl ? '\\n   Inspired by: ' + x.sourceUrl : '')).join('\\n\\n'),\n    workflow: $workflow.name,\n  },\n}];"
+   }
+  },
+  {
+   "id": "f86bbc1f-9953-451c-a1dc-1fc8244b12fe",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Mondays 07:00": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Search Plan",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Search Plan": {
+   "main": [
+    [
+     {
+      "node": "Fetch Source",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fetch Source": {
+   "main": [
+    [
+     {
+      "node": "Collect Headlines",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Collect Headlines": {
+   "main": [
+    [
+     {
+      "node": "Ideas Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Ideas Prompt": {
+   "main": [
+    [
+     {
+      "node": "Generate Ideas",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Generate Ideas": {
+   "main": [
+    [
+     {
+      "node": "Idea Rows",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Idea Rows": {
+   "main": [
+    [
+     {
+      "node": "Save Idea",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Idea": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

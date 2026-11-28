@@ -1,0 +1,719 @@
+{
+ "name": "Content Repurposer",
+ "nodes": [
+  {
+   "id": "36d1748d-0e4d-4b0c-a69f-00302fe3aa7f",
+   "name": "Repurpose Request",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "content/repurpose",
+    "responseMode": "responseNode",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "bce9a26b-4682-4fc4-ac3b-284e0ef1b10e",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "37054c4b-2db0-49a3-a641-59d0cdcfa207",
+   "name": "Read Request",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const b = $json.body ?? {};\nconst cfg = $json.cfg;\nconst supported = ['linkedin', 'x', 'facebook'];\nconst wanted = (Array.isArray(b.platforms) && b.platforms.length ? b.platforms : cfg.social.platforms).map((p) => String(p).toLowerCase()).filter((p) => supported.includes(p));\nconst req = { url: String(b.url ?? '').trim(), text: String(b.text ?? '').trim().slice(0, 20000), title: String(b.title ?? '').trim().slice(0, 200), platforms: [...new Set(wanted)] };\nconst error = !req.url && !req.text ? 'Send \"url\" and/or \"text\"' : !req.platforms.length ? 'No supported platform requested (linkedin, x, facebook)' : null;\nreturn { json: { valid: !error, error, needsFetch: !!req.url && !req.text, url: req.url, context: { req, cfg } } };"
+   }
+  },
+  {
+   "id": "5ff4c913-ef56-4169-a09e-919e8a560b9a",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "ba693ce5-fa6c-480a-ab40-9f7f99a4a28d",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "33fee1b1-d7c3-4fc5-ae20-1cde0d2606eb",
+   "name": "Reply 400",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "cf743052-2354-45d4-a3db-53ec97b56e41",
+   "name": "Need To Read URL?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    200
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "4aea0291-cecd-440f-a9ac-cbbae8272332",
+       "leftValue": "={{ $json.needsFetch }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "ad352152-0027-4399-a755-391081df0b5b",
+   "name": "Read Article",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreFetchPage",
+     "cachedResultName": "Core - Fetch Page"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "31641185-5f75-4035-ada6-11d9e21589da",
+   "name": "Source Material",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// From the fetch: { req, cfg, page }. Straight from the request: { context: { req, cfg } }.\nconst req = $json.req ?? $json.context.req;\nconst cfg = $json.cfg ?? $json.context.cfg;\nconst page = $json.page;\nconst text = req.text || (page?.ok ? page.text : '');\nconst title = req.title || page?.title || '';\nconst ok = text.length >= 80;\nreturn { json: { ok, error: ok ? null : 'Could not get enough text to work with' + (page && !page.ok ? ' (' + page.error + ')' : '') + '. Send \"text\" instead.', source: { title, url: req.url, text }, req, cfg } };"
+   }
+  },
+  {
+   "id": "8feacb13-071a-411a-af10-5af110c96cc6",
+   "name": "Have Material?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "c82da18e-9fef-4c7c-adfa-41e2c2bd1776",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "12619658-5d6d-4e34-a7ed-9fa9b0b570ef",
+   "name": "Reply 422",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 422
+    }
+   }
+  },
+  {
+   "id": "97681013-e97d-4673-aaf4-40f3e549e491",
+   "name": "Write Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { source, req, cfg } = $json;\nconst rules = {\n  linkedin: 'linkedin: 120-220 words. Strong first line that earns the \"see more\" click. Short paragraphs with blank lines between them. One concrete takeaway. End with a question. At most 3 hashtags at the very end.' + (source.url ? ' Put the link on its own last line: ' + source.url : ''),\n  x: 'x: one post, hard limit 260 characters including any link. One sharp idea, no hashtags, no thread.' + (source.url ? ' Include the link: ' + source.url : ''),\n  facebook: 'facebook: 60-120 words, conversational, written to local business owners, ends with a simple call to action.' + (source.url ? ' Include the link: ' + source.url : ''),\n};\nreturn {\n  json: {\n    effort: 'medium',\n    system:\n      'You are the social media writer for ' + cfg.company + '.\\nWhat we sell: ' + cfg.offer + '\\nAudience: ' + cfg.icp + '\\nVoice: ' + cfg.tone + '\\n\\n' +\n      'Turn the source material into one native post per requested platform. Each post must stand alone and take a different angle - never the same text reformatted. ' +\n      'Use only facts and numbers that appear in the source. No emojis unless the source uses them. No \"In today\\'s fast-paced world\" openers.\\n\\nPlatform rules:\\n' +\n      req.platforms.map((p) => '- ' + rules[p]).join('\\n'),\n    prompt: 'Source title: ' + (source.title || '(none)') + '\\n\\nSource material:\\n' + source.text.slice(0, 9000) + '\\n\\nWrite exactly one post for each of: ' + req.platforms.join(', ') + '.',\n    schema: {\n      type: 'object',\n      properties: {\n        posts: {\n          type: 'array',\n          items: {\n            type: 'object',\n            properties: { platform: { type: 'string', enum: req.platforms }, content: { type: 'string' } },\n            required: ['platform', 'content'],\n            additionalProperties: false,\n          },\n        },\n      },\n      required: ['posts'],\n      additionalProperties: false,\n    },\n    context: { source: { title: source.title, url: source.url }, req, cfg },\n  },\n};"
+   }
+  },
+  {
+   "id": "59ff19b9-9ba9-488c-a0ac-f5d1365d40cf",
+   "name": "Write Posts",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "166f8100-51c0-4f56-a045-90f424c8de31",
+   "name": "Post Rows",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const { source, req, cfg, ai } = $input.first().json;\nconst seen = new Set();\nconst posts = (ai.data.posts ?? []).filter((p) => req.platforms.includes(p.platform) && !seen.has(p.platform) && seen.add(p.platform) && String(p.content).trim());\nconst perDay = Math.max(1, cfg.social.postsPerDay);\nconst firstSlot = $now.plus({ days: 1 }).startOf('day');\nreturn posts.map((p, i) => {\n  let content = String(p.content).trim();\n  if (p.platform === 'x' && content.length > 280) content = content.slice(0, 277).replace(/\\s+\\S*$/, '') + '...';\n  const slot = firstSlot.plus({ days: Math.floor(i / perDay), hours: 9 + (i % perDay) * Math.floor(8 / perDay) });\n  return { json: { platform: p.platform, content, sourceUrl: source.url, sourceTitle: source.title, status: cfg.social.autoApprove ? 'approved' : 'pending_approval', scheduledFor: slot.toISO() } };\n});"
+   }
+  },
+  {
+   "id": "e4ba3c62-3096-4efe-a11c-35d90be6e119",
+   "name": "Save Drafts",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "social_posts"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "platform": "={{ $json.platform }}",
+      "content": "={{ $json.content }}",
+      "sourceUrl": "={{ $json.sourceUrl }}",
+      "sourceTitle": "={{ $json.sourceTitle }}",
+      "status": "={{ $json.status }}",
+      "scheduledFor": "={{ $json.scheduledFor }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "platform",
+       "displayName": "platform",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "content",
+       "displayName": "content",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sourceUrl",
+       "displayName": "sourceUrl",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sourceTitle",
+       "displayName": "sourceTitle",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "scheduledFor",
+       "displayName": "scheduledFor",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "9d628805-faa2-4c0c-ae61-5d23392eba65",
+   "name": "Approval Item",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nreturn $input.all().map((i) => ({ json: { ...i.json, cfg } }));"
+   }
+  },
+  {
+   "id": "36b95253-dadc-4aea-a62f-acb3a875a61a",
+   "name": "Sign Approval Link",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    3120,
+    0
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'post:' + $json.id }}",
+    "dataPropertyName": "token",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "a8f2e09e-65a8-40e3-a08e-23fab0727538",
+   "name": "Summarize",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3360,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const rows = $input.all().map((i) => i.json);\nconst cfg = rows[0].cfg;\nconst link = (r, action) => cfg.runtime.publicBaseUrl + 'webhook/approve?kind=post&id=' + r.id + '&action=' + action + '&t=' + r.token;\nconst pending = rows.filter((r) => r.status === 'pending_approval').length;\nreturn [{\n  json: {\n    response: { ok: true, source: rows[0].sourceTitle || rows[0].sourceUrl, posts: rows.map((r) => ({ id: r.id, platform: r.platform, content: r.content, scheduledFor: r.scheduledFor, status: r.status })) },\n    alert: {\n      type: 'post.drafted',\n      severity: pending ? 'warning' : 'info',\n      title: rows.length + ' social post' + (rows.length === 1 ? '' : 's') + ' drafted' + (pending ? ' - approval needed' : ''),\n      message: rows.map((r) => [r.platform.toUpperCase() + ' - scheduled ' + String(r.scheduledFor).slice(0, 16).replace('T', ' '), r.content, r.status === 'pending_approval' ? 'Approve: ' + link(r, 'approve') + '\\nReject: ' + link(r, 'reject') : '(auto-approved)'].join('\\n')).join('\\n\\n----------\\n\\n'),\n      workflow: $workflow.name,\n    },\n  },\n}];"
+   }
+  },
+  {
+   "id": "d976c434-121c-47b3-a3cc-27062cef96ed",
+   "name": "Reply With Drafts",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    3600,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json.response) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "028a6340-e9ba-4fc9-a8d8-59782b609d5a",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3840,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return [{ json: $('Summarize').first().json.alert }];"
+   }
+  },
+  {
+   "id": "2752c0c0-16df-488c-a23f-f310b2ef3fd5",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    4080,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Repurpose Request": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Read Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Request": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Need To Read URL?",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 400",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Need To Read URL?": {
+   "main": [
+    [
+     {
+      "node": "Read Article",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Source Material",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Article": {
+   "main": [
+    [
+     {
+      "node": "Source Material",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Source Material": {
+   "main": [
+    [
+     {
+      "node": "Have Material?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Have Material?": {
+   "main": [
+    [
+     {
+      "node": "Write Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 422",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Prompt": {
+   "main": [
+    [
+     {
+      "node": "Write Posts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Posts": {
+   "main": [
+    [
+     {
+      "node": "Post Rows",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Post Rows": {
+   "main": [
+    [
+     {
+      "node": "Save Drafts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Drafts": {
+   "main": [
+    [
+     {
+      "node": "Approval Item",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approval Item": {
+   "main": [
+    [
+     {
+      "node": "Sign Approval Link",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sign Approval Link": {
+   "main": [
+    [
+     {
+      "node": "Summarize",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Summarize": {
+   "main": [
+    [
+     {
+      "node": "Reply With Drafts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply With Drafts": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

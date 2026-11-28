@@ -1,0 +1,534 @@
+{
+ "name": "Weekly Growth Digest",
+ "nodes": [
+  {
+   "id": "8facac09-c83a-4b7c-a847-56346bf22ff3",
+   "name": "Mondays 08:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 8 * * 1"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "46abb27f-b1b5-4918-a682-9a83a97c8f50",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "reports/weekly/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "0c1648ee-0063-4b67-a27c-417c37f33ecd",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "bc886230-1274-41bc-aa8e-42bd06041b88",
+   "name": "Leads",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "b19848f9-bc8c-44ec-ab8b-f428db0bab05",
+   "name": "Outreach",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outreach_queue"
+    },
+    "matchType": "allConditions",
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "d4d5f074-9d81-4da7-a256-1d6e2605ea8e",
+   "name": "Posts",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "social_posts"
+    },
+    "matchType": "allConditions",
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "c6c3c799-34df-45e9-aa7e-777c14a8dc6d",
+   "name": "Mentions",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "mentions"
+    },
+    "matchType": "allConditions",
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "0e411bf8-d5fb-4e85-a21e-dbfff61a24ea",
+   "name": "Clients",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "d954c9be-5c05-4b19-ae5d-0927722c7b32",
+   "name": "Events",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "events"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "createdAt",
+       "condition": "gte",
+       "keyValue": "={{ $now.minus({ days: 14 }).toISO() }}"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "eec5f6fb-2714-4d2e-a83e-cf0706cd63cd",
+   "name": "Compute KPIs",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config').first().json.cfg;\nconst rows = (name) => $(name).all().map((i) => i.json).filter((r) => r.id !== undefined);\nconst leads = rows('Leads'), outreach = rows('Outreach'), posts = rows('Posts'), mentions = rows('Mentions'), clients = rows('Clients'), events = rows('Events');\nconst now = Date.now(), week = 7 * 86400000;\nconst inWin = (d, k) => { if (!d) return false; const t = new Date(d).getTime(); return t >= now - (k + 1) * week && t < now - k * week; };\nconst pair = (fn) => ({ thisWeek: fn(0), lastWeek: fn(1) });\nconst sent = pair((k) => outreach.filter((q) => q.status === 'sent' && inWin(q.sentAt, k)).length);\nconst replies = pair((k) => leads.filter((l) => inWin(l.lastReplyAt, k)).length);\nconst bySource = {};\nfor (const l of leads.filter((l) => inWin(l.createdAt, 0))) bySource[l.source || 'unknown'] = (bySource[l.source || 'unknown'] ?? 0) + 1;\nconst pipeline = {};\nfor (const l of leads) pipeline[l.status || 'unknown'] = (pipeline[l.status || 'unknown'] ?? 0) + 1;\nconst kpis = {\n  newLeads: pair((k) => leads.filter((l) => inWin(l.createdAt, k)).length),\n  hotLeads: pair((k) => leads.filter((l) => inWin(l.createdAt, k) && (l.score ?? 0) >= cfg.hotLeadScore).length),\n  emailsSent: sent,\n  replies,\n  replyRatePct: { thisWeek: sent.thisWeek ? Math.round((replies.thisWeek / sent.thisWeek) * 100) : null, lastWeek: sent.lastWeek ? Math.round((replies.lastWeek / sent.lastWeek) * 100) : null },\n  meetingsBooked: pair((k) => events.filter((e) => e.type === 'meeting.booked' && inWin(e.createdAt, k)).length),\n  clientsWon: pair((k) => clients.filter((c) => inWin(c.startedAt, k)).length),\n  postsPublished: pair((k) => posts.filter((p) => p.status === 'published' && inWin(p.publishedAt, k)).length),\n  intentSignals: pair((k) => mentions.filter((m) => m.kind === 'intent' && m.actionable && inWin(m.createdAt, k)).length),\n  negativeMentions: pair((k) => mentions.filter((m) => m.kind === 'brand' && m.sentiment === 'negative' && inWin(m.createdAt, k)).length),\n  workflowErrors: pair((k) => events.filter((e) => e.severity === 'error' && inWin(e.createdAt, k)).length),\n};\nconst waiting = {\n  outreachToApprove: outreach.filter((q) => q.status === 'pending_approval').length,\n  postsToApprove: posts.filter((p) => p.status === 'pending_approval').length,\n  repliesToAnswer: leads.filter((l) => l.status === 'replied').length,\n  dryRunPosts: posts.filter((p) => p.status === 'published' && p.mode === 'dry_run' && inWin(p.publishedAt, 0)).length,\n};\nreturn [{ json: { kpis, newLeadsBySource: bySource, pipeline, waiting, totals: { leads: leads.length, clients: clients.length }, cfg } }];"
+   }
+  },
+  {
+   "id": "f326a2cb-60a7-4d17-a6cb-584cd26384c0",
+   "name": "Commentary Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { kpis, newLeadsBySource, pipeline, waiting, totals, cfg } = $json;\nreturn {\n  json: {\n    effort: 'medium',\n    system:\n      'You are a pragmatic growth advisor for ' + cfg.company + ' (' + cfg.offer + '). You are given this week\\'s numbers from their lead-generation and outreach system, with last week for comparison. ' +\n      'Comment only on what the numbers show. Do not invent causes you cannot see in the data, and when a number is too small to mean anything (for example fewer than 10 emails sent), say that instead of drawing a trend from it. Each bullet is one sentence.',\n    prompt: JSON.stringify({ kpis, newLeadsBySource, pipeline, waitingOnOwner: waiting, totals }, null, 2),\n    schema: {\n      type: 'object',\n      properties: { headline: { type: 'string' }, wentWell: { type: 'array', items: { type: 'string' } }, watch: { type: 'array', items: { type: 'string' } }, focusNextWeek: { type: 'string' } },\n      required: ['headline', 'wentWell', 'watch', 'focusNextWeek'],\n      additionalProperties: false,\n    },\n    context: { kpis, newLeadsBySource, pipeline, waiting, totals, cfg },\n  },\n};"
+   }
+  },
+  {
+   "id": "b023e508-5b8e-4230-aba2-49f97046ebc3",
+   "name": "Write Commentary",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "abf8ea2a-56f9-47b4-a3d5-6d476ca6e7a8",
+   "name": "Render Digest",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { kpis, newLeadsBySource, pipeline, waiting, totals, cfg, ai } = $json;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst labels = { newLeads: 'New leads', hotLeads: 'Hot leads', emailsSent: 'Outreach emails sent', replies: 'Replies', replyRatePct: 'Reply rate', meetingsBooked: 'Meetings booked', clientsWon: 'Clients won', postsPublished: 'Posts published', intentSignals: 'Buying-intent signals', negativeMentions: 'Negative brand mentions', workflowErrors: 'Workflow errors' };\nconst fmt = (k, v) => (v === null || v === undefined ? '-' : k === 'replyRatePct' ? v + '%' : String(v));\nconst delta = (k, a, b) => { if (a == null || b == null || a === b) return ''; const up = a > b; const good = ['negativeMentions', 'workflowErrors'].includes(k) ? !up : up; return ' <span style=\"color:' + (good ? '#1a7f37' : '#b42318') + '\">' + (up ? '&#9650;' : '&#9660;') + '</span>'; };\nconst td = 'padding:8px 12px;border-bottom:1px solid #eee';\nconst table = '<table style=\"border-collapse:collapse;width:100%;font-size:14px\"><tr><th style=\"' + td + ';text-align:left\">Metric</th><th style=\"' + td + ';text-align:right\">This week</th><th style=\"' + td + ';text-align:right\">Last week</th></tr>' +\n  Object.entries(kpis).map(([k, v]) => '<tr><td style=\"' + td + '\">' + labels[k] + '</td><td style=\"' + td + ';text-align:right\"><b>' + fmt(k, v.thisWeek) + '</b>' + delta(k, v.thisWeek, v.lastWeek) + '</td><td style=\"' + td + ';text-align:right;color:#666\">' + fmt(k, v.lastWeek) + '</td></tr>').join('') + '</table>';\nconst ul = (items) => '<ul style=\"margin:4px 0 14px;padding-left:20px\">' + items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>';\nconst kv = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => esc(k) + ': <b>' + v + '</b>').join(' &nbsp;&middot;&nbsp; ') || 'none';\nconst todo = [waiting.repliesToAnswer && waiting.repliesToAnswer + ' lead replies to answer', waiting.outreachToApprove && waiting.outreachToApprove + ' outreach emails to approve', waiting.postsToApprove && waiting.postsToApprove + ' social posts to approve', waiting.dryRunPosts && waiting.dryRunPosts + ' posts this week were dry runs (no platform is live yet)'].filter(Boolean);\nconst html =\n  '<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:660px\">' +\n  '<h2 style=\"margin:0 0 4px\">Weekly growth digest</h2><p style=\"margin:0 0 16px;color:#666\">' + esc(cfg.company) + ' &middot; week ending ' + $now.toFormat('d LLL yyyy') + '</p>' +\n  (ai.sandbox ? '<p style=\"background:#fff8e1;border:1px solid #f0d98a;border-radius:8px;padding:10px 14px\">The commentary below is placeholder text from the local stand-in model. The numbers in the table are real.</p>' : '') +\n  '<p style=\"font-size:17px\"><b>' + esc(ai.data.headline) + '</b></p>' + table +\n  '<h3 style=\"margin:22px 0 4px\">Waiting on you</h3>' + (todo.length ? ul(todo) : '<p>Nothing - all clear.</p>') +\n  '<h3 style=\"margin:18px 0 4px\">What went well</h3>' + ul(ai.data.wentWell ?? []) + '<h3 style=\"margin:0 0 4px\">Watch</h3>' + ul(ai.data.watch ?? []) +\n  '<h3 style=\"margin:0 0 4px\">Focus next week</h3><p>' + esc(ai.data.focusNextWeek) + '</p>' +\n  '<h3 style=\"margin:18px 0 4px\">New leads by source</h3><p>' + kv(newLeadsBySource) + '</p><h3 style=\"margin:0 0 4px\">Pipeline (' + totals.leads + ' leads, ' + totals.clients + ' clients)</h3><p>' + kv(pipeline) + '</p></div>';\nreturn { json: { to: cfg.ownerEmail, subject: 'Weekly growth digest: ' + kpis.newLeads.thisWeek + ' new leads, ' + kpis.emailsSent.thisWeek + ' emails sent, ' + kpis.replies.thisWeek + ' replies', html, fromName: 'Growth Automations', context: { headline: ai.data.headline, kpis, todo } } };"
+   }
+  },
+  {
+   "id": "3ede440a-93b0-4404-a237-da0ee8f91b56",
+   "name": "Email Digest",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "652e6ffe-4aaf-4f35-aee7-0b428f9c15c8",
+   "name": "Log Digest",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3120,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { headline, kpis, todo, email } = $json;\nreturn { json: { type: 'report.weekly', severity: 'info', title: 'Weekly digest ' + (email.sent ? 'sent' : 'FAILED to send: ' + email.error), message: [headline, 'New leads ' + kpis.newLeads.thisWeek + ' | emails sent ' + kpis.emailsSent.thisWeek + ' | replies ' + kpis.replies.thisWeek + ' | meetings ' + kpis.meetingsBooked.thisWeek + ' | clients won ' + kpis.clientsWon.thisWeek, todo.length ? 'Waiting on you: ' + todo.join('; ') : ''].filter(Boolean).join('\\n'), workflow: $workflow.name, skipEmail: true } };"
+   }
+  },
+  {
+   "id": "19a7e99b-6fb0-4056-a800-65cf18d5f0cb",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    3360,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Mondays 08:00": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Leads",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leads": {
+   "main": [
+    [
+     {
+      "node": "Outreach",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Outreach": {
+   "main": [
+    [
+     {
+      "node": "Posts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Posts": {
+   "main": [
+    [
+     {
+      "node": "Mentions",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mentions": {
+   "main": [
+    [
+     {
+      "node": "Clients",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Clients": {
+   "main": [
+    [
+     {
+      "node": "Events",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Events": {
+   "main": [
+    [
+     {
+      "node": "Compute KPIs",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Compute KPIs": {
+   "main": [
+    [
+     {
+      "node": "Commentary Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Commentary Prompt": {
+   "main": [
+    [
+     {
+      "node": "Write Commentary",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Commentary": {
+   "main": [
+    [
+     {
+      "node": "Render Digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Render Digest": {
+   "main": [
+    [
+     {
+      "node": "Email Digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Email Digest": {
+   "main": [
+    [
+     {
+      "node": "Log Digest",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Log Digest": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

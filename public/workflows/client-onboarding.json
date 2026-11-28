@@ -1,0 +1,896 @@
+{
+ "name": "Client Onboarding Sequence",
+ "nodes": [
+  {
+   "id": "95c9d02b-33e6-40a9-af78-21576aa09023",
+   "name": "Client Won",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "client/won",
+    "responseMode": "responseNode",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "0c7d702d-9bab-4c79-a529-c62a370e755a",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "bbe98886-6006-4945-a978-2dc2d0c6a082",
+   "name": "Read Request",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "    \nconst cleanEmail = (e) => { e = String(e ?? '').trim().toLowerCase(); return /^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e) ? e : ''; };\nconst domainOf = (u) => { const m = String(u ?? '').trim().toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#:\\s]+\\.[a-z]{2,})/); return m ? m[1] : ''; };\nconst FREE_MAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton|protonmail|gmx|msn)\\./;\nconst splitName = (n) => { const p = String(n ?? '').trim().split(/\\s+/).filter(Boolean); return { firstName: p[0] ?? '', lastName: p.slice(1).join(' ') }; };\nconst clip = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\n\n    const b = $json.body ?? {};\n    const email = cleanEmail(b.email);\n    return { json: { valid: !!email, error: email ? null : 'A valid client email is required', email, name: clip(b.name, 120), company: clip(b.company, 200), service: clip(b.service, 200), cfg: $json.cfg } };"
+   }
+  },
+  {
+   "id": "e4dd77c3-64ca-4d53-a9bb-948628de4471",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "6d8784b4-8192-44c6-ad0f-2c7606e6c6f3",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "619371f3-822b-4cc4-aa5e-0417a9f77f1d",
+   "name": "Reply 400",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "a8c26a43-aed3-488b-a5ce-8fc928cd123a",
+   "name": "Save Client",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    960,
+    200
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "upsert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "email",
+       "condition": "eq",
+       "keyValue": "={{ $json.email }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "email": "={{ $json.email }}",
+      "name": "={{ $json.name }}",
+      "company": "={{ $json.company }}",
+      "service": "={{ $json.service }}",
+      "status": "onboarding",
+      "onboardingStep": "={{ 1 }}",
+      "startedAt": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "email",
+       "displayName": "email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "name",
+       "displayName": "name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "company",
+       "displayName": "company",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "service",
+       "displayName": "service",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "onboardingStep",
+       "displayName": "onboardingStep",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "startedAt",
+       "displayName": "startedAt",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "d3880691-190c-4675-a341-005420dd8595",
+   "name": "Mark Lead As Client",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.email }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "client"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "6e1b3346-2f2c-4653-aa94-14d7bead9d86",
+   "name": "Welcome Email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const c = $('Read Request').item.json;\nconst cfg = c.cfg;\nconst first = (c.name || '').split(' ')[0] || 'there';\nconst text = [\n  'Hi ' + first + ',',\n  'Welcome aboard - we are glad to be working with ' + (c.company || 'you') + (c.service ? ' on ' + c.service : '') + '.',\n  'Here is what happens next:\\n1. Kickoff call - pick a time that suits you: ' + cfg.calendarUrl + '\\n2. Before the call we will send a short list of the access and information we need.\\n3. Within the first week you will get a plan with dates.',\n  'If anything is unclear at any point, reply to this email - it comes straight to me.',\n  cfg.senderName,\n].join('\\n\\n');\nreturn { json: { to: c.email, subject: 'Welcome to ' + cfg.company + ' - next steps', text, context: { client: { email: c.email, name: c.name, company: c.company, service: c.service } } } };"
+   }
+  },
+  {
+   "id": "d2520cc4-c78f-4c99-a048-742f21759ee0",
+   "name": "Send Welcome",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "da508075-58bf-46e8-a4c9-f336793e03a6",
+   "name": "Reply 200",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, welcomeEmailSent: $json.email.sent }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "c2bdda39-7dbe-4960-a95a-9143a56389c8",
+   "name": "Kickoff Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { client, email } = $json;\nreturn {\n  json: {\n    type: 'client.won', severity: 'success',\n    title: 'New client: ' + (client.company || client.name || client.email),\n    message: [(email.sent ? 'Welcome email sent to ' : 'Welcome email FAILED for ') + client.email + '.', 'Kickoff checklist:\\n[ ] Send contract + first invoice\\n[ ] Create shared folder / project board\\n[ ] Request account access\\n[ ] Schedule kickoff call\\n[ ] Agree the first 30-day goal'].join('\\n\\n'),\n    workflow: $workflow.name,\n  },\n};"
+   }
+  },
+  {
+   "id": "66859c86-d9c0-4a16-a4e8-fd6584b5bdf7",
+   "name": "Notify Kickoff",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "abb60ebc-8758-4ea2-aed7-e1ae491cc6ca",
+   "name": "Daily 09:00",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.3,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 9 * * *"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "56f18a2a-8c69-4075-a968-9e075e32f113",
+   "name": "Run now (webhook)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    400
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "client/onboarding/run",
+    "responseMode": "onReceived",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "f814c7c4-fbba-48c6-a1e7-1038fb0dcade",
+   "name": "Load Config (check-ins)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    200
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "d62dea31-34e3-4730-abb8-a2bbb93839cc",
+   "name": "Clients In Onboarding",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    480,
+    200
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "status",
+       "condition": "eq",
+       "keyValue": "onboarding"
+      }
+     ]
+    },
+    "returnAll": true
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "id": "48f09442-91c1-4e6c-ad9d-198364f807f2",
+   "name": "Due Check-ins",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    200
+   ],
+   "parameters": {
+    "jsCode": "const cfg = $('Load Config (check-ins)').first().json.cfg;\n// step = the onboardingStep a client has AFTER this email is sent.\nconst sequence = [\n  { step: 2, afterDays: 3, subject: 'Quick check-in', body: 'Just checking you have everything you need from us so far. Anything blocking you, or anything you expected to see by now and have not? Reply here and I will sort it.' },\n  { step: 3, afterDays: 14, subject: 'Two weeks in - how is it going?', body: 'We are two weeks in. I would like your honest read: what is working, and what would you change about how we work together? One line is plenty.' },\n  { step: 4, afterDays: 30, subject: 'Your first month', body: 'That is the first month done. I would like to walk you through what we delivered and agree the focus for the next one - grab a time here: ' + cfg.calendarUrl, final: true },\n];\nconst out = [];\nfor (const item of $input.all()) {\n  const c = item.json;\n  if (!c.email || !c.startedAt) continue;\n  const days = (Date.now() - new Date(c.startedAt).getTime()) / 86400000;\n  const next = sequence.find((s) => s.step === (c.onboardingStep ?? 1) + 1);\n  if (!next || days < next.afterDays) continue;\n  const first = (c.name || '').split(' ')[0] || 'there';\n  out.push({ json: { to: c.email, subject: next.subject, text: ['Hi ' + first + ',', next.body, cfg.senderName].join('\\n\\n'), context: { client: { email: c.email, company: c.company, name: c.name }, step: next.step, final: !!next.final } } });\n}\nreturn out;"
+   }
+  },
+  {
+   "id": "8cfe8617-6943-4483-a1b4-19d256db66a2",
+   "name": "Send Check-in",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    960,
+    400
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "02ad63db-9377-451c-a548-4bc2ee2d6d48",
+   "name": "Check-in Sent?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1200,
+    200
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "5c309ab9-0a4a-4956-a37e-b7cd432f7818",
+       "leftValue": "={{ $json.email.sent }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "8467cad8-084a-439f-a05f-840883a83b84",
+   "name": "Advance Client",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1440,
+    200
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "email",
+       "condition": "eq",
+       "keyValue": "={{ $json.client.email }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "onboardingStep": "={{ $json.step }}",
+      "status": "={{ $json.final ? 'active' : 'onboarding' }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "onboardingStep",
+       "displayName": "onboardingStep",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "8ebaaae2-8425-4a5b-a713-f1f51f8fc6b7",
+   "name": "Check-in Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    200
+   ],
+   "parameters": {
+    "jsCode": "const rows = $('Check-in Sent?').all().map((i) => i.json);\nif (!rows.length) return [];\nreturn [{ json: { type: 'client.checkin', severity: 'info', title: rows.length + ' client check-in' + (rows.length === 1 ? '' : 's') + ' sent', message: rows.map((r) => '- ' + (r.client.company || r.client.email) + ': \"' + r.email.subject + '\"').join('\\n'), workflow: $workflow.name } }];"
+   }
+  },
+  {
+   "id": "8461ecf0-585c-4b7b-a2e7-5c67f12370e9",
+   "name": "Notify Check-ins",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1920,
+    200
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Client Won": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Read Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Request": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Save Client",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 400",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Client": {
+   "main": [
+    [
+     {
+      "node": "Mark Lead As Client",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mark Lead As Client": {
+   "main": [
+    [
+     {
+      "node": "Welcome Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Welcome Email": {
+   "main": [
+    [
+     {
+      "node": "Send Welcome",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send Welcome": {
+   "main": [
+    [
+     {
+      "node": "Reply 200",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply 200": {
+   "main": [
+    [
+     {
+      "node": "Kickoff Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Kickoff Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify Kickoff",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Daily 09:00": {
+   "main": [
+    [
+     {
+      "node": "Load Config (check-ins)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run now (webhook)": {
+   "main": [
+    [
+     {
+      "node": "Load Config (check-ins)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config (check-ins)": {
+   "main": [
+    [
+     {
+      "node": "Clients In Onboarding",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Clients In Onboarding": {
+   "main": [
+    [
+     {
+      "node": "Due Check-ins",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Due Check-ins": {
+   "main": [
+    [
+     {
+      "node": "Send Check-in",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send Check-in": {
+   "main": [
+    [
+     {
+      "node": "Check-in Sent?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Check-in Sent?": {
+   "main": [
+    [
+     {
+      "node": "Advance Client",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Advance Client": {
+   "main": [
+    [
+     {
+      "node": "Check-in Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Check-in Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify Check-ins",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

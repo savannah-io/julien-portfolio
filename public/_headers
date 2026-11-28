@@ -1,0 +1,8 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/face.bin
+  Cache-Control: public, max-age=31536000, immutable
+/face-m.bin
+  Cache-Control: public, max-age=31536000, immutable
+/resume.pdf
+  Cache-Control: public, max-age=3600

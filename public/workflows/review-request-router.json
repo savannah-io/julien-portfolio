@@ -1,0 +1,916 @@
+{
+ "name": "Review Request + Feedback Router",
+ "nodes": [
+  {
+   "id": "e3c6ea1c-b762-4737-a1f0-8a9e246b42ca",
+   "name": "Project Completed",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "client/completed",
+    "responseMode": "responseNode",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "bb232c42-004f-40f4-acbf-40628f5654f9",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "e25f187d-823a-4d86-a90a-08dfb3662f64",
+   "name": "Read Request",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "    \nconst cleanEmail = (e) => { e = String(e ?? '').trim().toLowerCase(); return /^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e) ? e : ''; };\nconst domainOf = (u) => { const m = String(u ?? '').trim().toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#:\\s]+\\.[a-z]{2,})/); return m ? m[1] : ''; };\nconst FREE_MAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton|protonmail|gmx|msn)\\./;\nconst splitName = (n) => { const p = String(n ?? '').trim().split(/\\s+/).filter(Boolean); return { firstName: p[0] ?? '', lastName: p.slice(1).join(' ') }; };\nconst clip = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\n\n    return { json: { email: cleanEmail(($json.body ?? {}).email), cfg: $json.cfg } };"
+   }
+  },
+  {
+   "id": "b3d962e6-0a42-408a-a9b7-9eeb8e34b3b1",
+   "name": "Find Client",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "email",
+       "condition": "eq",
+       "keyValue": "={{ $json.email }}"
+      }
+     ]
+    },
+    "limit": 1
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "d768ae3f-595d-4445-ad27-fe47c8bce001",
+   "name": "Client Exists?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "436dd90c-e993-4f06-abf2-46d5e0ef8bf7",
+       "leftValue": "={{ !!$json.email }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "0aeba6cf-0ac7-4b15-a783-95d33ebd91d4",
+   "name": "Reply 404",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: 'No client with that email in the clients table' }) }}",
+    "options": {
+     "responseCode": 404
+    }
+   }
+  },
+  {
+   "id": "71da56c0-483c-4c26-a4ba-b61df0c98a3f",
+   "name": "With Config",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: { client: { email: $json.email, name: $json.name, company: $json.company }, cfg: $('Read Request').item.json.cfg } };"
+   }
+  },
+  {
+   "id": "b0b4bacb-f7b3-4fc6-aa50-e3b48ac1e9d3",
+   "name": "Sign Review Link",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'review:' + $json.client.email }}",
+    "dataPropertyName": "token",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "dbd4600c-7afc-46ec-ab39-8394cd7787d8",
+   "name": "Request Email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { client, cfg, token } = $json;\nconst first = (client.name || '').split(' ')[0] || 'there';\nconst base = cfg.runtime.publicBaseUrl + 'webhook/review?e=' + encodeURIComponent(client.email) + '&t=' + token + '&r=';\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst stars = [1, 2, 3, 4, 5].map((n) => '<a href=\"' + base + n + '\" style=\"display:inline-block;margin:0 4px 8px 0;padding:10px 14px;border:1px solid #ccc;border-radius:8px;text-decoration:none;color:#222;font-weight:600\">' + n + ' &#9733;</a>').join('');\nconst html = '<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222\"><p>Hi ' + esc(first) + ',</p><p>Now that we have wrapped up, I would value your honest rating of working with ' + esc(cfg.company) + '. It takes ten seconds:</p><p>' + stars + '</p><p>Thank you,<br>' + esc(cfg.senderName) + '</p></div>';\nconst text = 'Hi ' + first + ',\\n\\nNow that we have wrapped up, I would value your honest rating of working with ' + cfg.company + '. Pick a score:\\n\\n' + [1, 2, 3, 4, 5].map((n) => n + ' star' + (n === 1 ? '' : 's') + ': ' + base + n).join('\\n') + '\\n\\nThank you,\\n' + cfg.senderName;\nreturn { json: { to: client.email, subject: 'How did we do?', html, text, context: { client } } };"
+   }
+  },
+  {
+   "id": "a5a37cf6-dd85-4f53-a2bb-5da4b651b0f2",
+   "name": "Send Request",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "ecb04b74-1a5c-430d-a218-2aa55d8b1995",
+   "name": "Mark Requested",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "email",
+       "condition": "eq",
+       "keyValue": "={{ $json.client.email }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "status": "completed",
+      "reviewRequestedAt": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "reviewRequestedAt",
+       "displayName": "reviewRequestedAt",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "1624220a-2a33-48d4-a547-c9b9133f1be7",
+   "name": "Reply 200",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, requested: $('Send Request').item.json.email.sent }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "afd29463-6333-415e-a905-49d7e6f9fcba",
+   "name": "Open Rating Page (GET)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "review",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "beb166d0-d840-4817-a158-e51f56e5510e",
+   "name": "Rating Page",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "    \nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst page = (title, bodyHtml) =>\n  '<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>' + esc(title) + '</title>' +\n  '<style>body{font:16px/1.5 system-ui,sans-serif;background:#f6f7f9;color:#1c1e21;margin:0;padding:48px 16px}main{max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 1px 4px rgba(0,0,0,.08)}h1{font-size:22px;margin:0 0 12px}button,.btn{display:inline-block;font:inherit;font-weight:600;background:#1c1e21;color:#fff;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;text-decoration:none}textarea{width:100%;min-height:110px;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box;margin:8px 0 16px}p{margin:0 0 16px}</style>' +\n  '</head><body><main><h1>' + esc(title) + '</h1>' + bodyHtml + '</main></body></html>';\n\n    const q = $json.query ?? {};\n    const r = Math.max(1, Math.min(5, Number(q.r) || 5));\n    const radios = [1, 2, 3, 4, 5].map((n) => '<label style=\"margin-right:14px\"><input type=\"radio\" name=\"r\" value=\"' + n + '\"' + (n === r ? ' checked' : '') + '> ' + n + ' &#9733;</label>').join('');\n    const form = '<form method=\"POST\"><input type=\"hidden\" name=\"e\" value=\"' + esc(q.e) + '\"><input type=\"hidden\" name=\"t\" value=\"' + esc(q.t) + '\"><p>' + radios + '</p><p style=\"margin-bottom:4px\">Anything you would like us to know? (optional)</p><textarea name=\"feedback\" maxlength=\"2000\"></textarea><button type=\"submit\">Send rating</button></form>';\n    return { json: { html: page('Your rating', form) } };"
+   }
+  },
+  {
+   "id": "da2885ab-f14a-4bc0-a037-7e69425654dd",
+   "name": "Show Rating Page",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    480,
+    200
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": 200,
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "8e961a4e-58e3-49a9-aa5c-43d87f1630cf",
+   "name": "Submit Rating (POST)",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    400
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "review",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "id": "f5b186b2-ab7c-4070-a18b-a772e4a68278",
+   "name": "Load Config (rating)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    400
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "b05ec0cc-5c40-4039-a985-0bad6201f029",
+   "name": "Read Rating",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    400
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const b = { ...($json.query ?? {}), ...($json.body ?? {}) };\nreturn { json: { e: String(b.e ?? '').trim().toLowerCase(), t: String(b.t ?? ''), rating: Math.round(Number(b.r)), feedback: String(b.feedback ?? '').trim().slice(0, 2000), cfg: $json.cfg } };"
+   }
+  },
+  {
+   "id": "c2aa2727-be83-4087-a643-db9ba56ecb5a",
+   "name": "Expected Token",
+   "type": "n8n-nodes-base.crypto",
+   "typeVersion": 1,
+   "position": [
+    720,
+    200
+   ],
+   "parameters": {
+    "action": "hmac",
+    "type": "SHA256",
+    "value": "={{ 'review:' + $json.e }}",
+    "dataPropertyName": "expected",
+    "secret": "={{ $json.cfg.runtime.linkSecret }}",
+    "encoding": "hex"
+   }
+  },
+  {
+   "id": "399210be-c182-4b1b-adac-8c1aeabb6914",
+   "name": "Valid Rating?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    200
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "4e1dfc7c-f945-4d98-a2f5-4d197cb79aff",
+       "leftValue": "={{ $json.t.length > 20 && $json.t === $json.expected && $json.rating >= 1 && $json.rating <= 5 }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "7b2ce6b8-7e55-4282-a5dd-19381d6042ef",
+   "name": "Save Rating",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    400
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "clients"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "email",
+       "condition": "eq",
+       "keyValue": "={{ $json.e }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "rating": "={{ $json.rating }}",
+      "feedback": "={{ $json.feedback }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "rating",
+       "displayName": "rating",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "feedback",
+       "displayName": "feedback",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "b4e80bf9-61ba-444f-af58-5c4af5e4f390",
+   "name": "Thank You Page",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    200
+   ],
+   "parameters": {
+    "jsCode": "    \nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst page = (title, bodyHtml) =>\n  '<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>' + esc(title) + '</title>' +\n  '<style>body{font:16px/1.5 system-ui,sans-serif;background:#f6f7f9;color:#1c1e21;margin:0;padding:48px 16px}main{max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 1px 4px rgba(0,0,0,.08)}h1{font-size:22px;margin:0 0 12px}button,.btn{display:inline-block;font:inherit;font-weight:600;background:#1c1e21;color:#fff;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;text-decoration:none}textarea{width:100%;min-height:110px;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box;margin:8px 0 16px}p{margin:0 0 16px}</style>' +\n  '</head><body><main><h1>' + esc(title) + '</h1>' + bodyHtml + '</main></body></html>';\n\n    const r = $('Expected Token').first().json;\n    const body = '<p>Thank you - your rating has been recorded and goes straight to ' + esc(r.cfg.senderName) + '.</p><p>If you are willing to share your experience publicly, it helps other businesses decide:</p><p><a class=\"btn\" href=\"' + esc(r.cfg.reviewUrl) + '\">Leave a public review</a></p>';\n    return [{ json: { html: page('Thank you', body) } }];"
+   }
+  },
+  {
+   "id": "c227f653-a3d8-4ba7-af90-1e90d8988f54",
+   "name": "Show Thank You",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1680,
+    200
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": 200,
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "6372cd54-bb6c-4fbb-a63e-d7728855407d",
+   "name": "Rating Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    200
+   ],
+   "parameters": {
+    "jsCode": "const r = $('Expected Token').first().json;\nconst low = r.rating <= 3;\nreturn [{ json: { type: 'review.received', severity: low ? 'warning' : 'success', title: r.rating + '-star rating from ' + r.e + (low ? ' - follow up personally' : ''), message: r.feedback ? 'They wrote: ' + r.feedback : 'No comment left.', workflow: $workflow.name } }];"
+   }
+  },
+  {
+   "id": "ce7d37d2-192a-4d70-acae-48c173e3a6d3",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2160,
+    200
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "b364e9b2-b8d1-477d-a350-16044bc27313",
+   "name": "Invalid Page",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    600
+   ],
+   "parameters": {
+    "jsCode": "    \nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst page = (title, bodyHtml) =>\n  '<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>' + esc(title) + '</title>' +\n  '<style>body{font:16px/1.5 system-ui,sans-serif;background:#f6f7f9;color:#1c1e21;margin:0;padding:48px 16px}main{max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 1px 4px rgba(0,0,0,.08)}h1{font-size:22px;margin:0 0 12px}button,.btn{display:inline-block;font:inherit;font-weight:600;background:#1c1e21;color:#fff;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;text-decoration:none}textarea{width:100%;min-height:110px;font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box;margin:8px 0 16px}p{margin:0 0 16px}</style>' +\n  '</head><body><main><h1>' + esc(title) + '</h1>' + bodyHtml + '</main></body></html>';\n\n    return [{ json: { html: page('Link not valid', '<p>This rating link is invalid or incomplete. Reply to our email and tell us directly - we read every reply.</p>') } }];"
+   }
+  },
+  {
+   "id": "69235d1f-85ff-4c8f-ae0c-02abf7b419d7",
+   "name": "Show Invalid",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1440,
+    400
+   ],
+   "parameters": {
+    "respondWith": "text",
+    "responseBody": "={{ $json.html }}",
+    "options": {
+     "responseCode": 403,
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Project Completed": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Read Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Request": {
+   "main": [
+    [
+     {
+      "node": "Find Client",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find Client": {
+   "main": [
+    [
+     {
+      "node": "Client Exists?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Client Exists?": {
+   "main": [
+    [
+     {
+      "node": "With Config",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 404",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "With Config": {
+   "main": [
+    [
+     {
+      "node": "Sign Review Link",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Sign Review Link": {
+   "main": [
+    [
+     {
+      "node": "Request Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Request Email": {
+   "main": [
+    [
+     {
+      "node": "Send Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send Request": {
+   "main": [
+    [
+     {
+      "node": "Mark Requested",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Mark Requested": {
+   "main": [
+    [
+     {
+      "node": "Reply 200",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Open Rating Page (GET)": {
+   "main": [
+    [
+     {
+      "node": "Rating Page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Rating Page": {
+   "main": [
+    [
+     {
+      "node": "Show Rating Page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Submit Rating (POST)": {
+   "main": [
+    [
+     {
+      "node": "Load Config (rating)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config (rating)": {
+   "main": [
+    [
+     {
+      "node": "Read Rating",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Rating": {
+   "main": [
+    [
+     {
+      "node": "Expected Token",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Expected Token": {
+   "main": [
+    [
+     {
+      "node": "Valid Rating?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid Rating?": {
+   "main": [
+    [
+     {
+      "node": "Save Rating",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Invalid Page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Rating": {
+   "main": [
+    [
+     {
+      "node": "Thank You Page",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Thank You Page": {
+   "main": [
+    [
+     {
+      "node": "Show Thank You",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Show Thank You": {
+   "main": [
+    [
+     {
+      "node": "Rating Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Rating Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Invalid Page": {
+   "main": [
+    [
+     {
+      "node": "Show Invalid",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

@@ -1,0 +1,795 @@
+{
+ "name": "Local Business Lead Finder",
+ "nodes": [
+  {
+   "id": "44a63f86-36d5-4fe6-a6ee-fc2a87356a69",
+   "name": "Search Request",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "leads/local-finder/run",
+    "responseMode": "responseNode",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "a4cd9b8c-8119-4733-a4a2-d796c4aead1e",
+   "name": "Read Request",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const b = $json.body ?? {};\nconst query = String(b.query ?? '').trim().toLowerCase().replace(/[^a-z0-9_ ]/g, '').replace(/\\s+/g, '_');\nconst city = String(b.city ?? '').trim().slice(0, 120);\nconst limit = Math.max(1, Math.min(200, Number(b.limit) || 40));\nconst error = !query ? '\"query\" is required (e.g. dentist)' : !city ? '\"city\" is required (e.g. Austin, TX)' : null;\nreturn { json: { query, city, limit, valid: !error, error } };"
+   }
+  },
+  {
+   "id": "e7f407ca-581c-4d4e-a220-fc06c2dde0e5",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "ad5f06ae-3d3f-469a-a75e-4d3734bfc2ec",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "0dfca9d5-c1d5-44df-a09e-ef4a8c96b5e7",
+   "name": "Reply 400",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "80932f8c-f5cd-473c-ab3f-7fe02081bb2e",
+   "name": "Geocode City",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    720,
+    200
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "https://nominatim.openstreetmap.org/search",
+    "options": {
+     "timeout": 30000,
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "user-agent",
+       "value": "GrowthTemplates/1.0 (self-hosted n8n)"
+      }
+     ]
+    },
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "q",
+       "value": "={{ $json.city }}"
+      },
+      {
+       "name": "format",
+       "value": "jsonv2"
+      },
+      {
+       "name": "limit",
+       "value": "1"
+      }
+     ]
+    }
+   },
+   "onError": "continueRegularOutput",
+   "alwaysOutputData": true
+  },
+  {
+   "id": "bbbc7d8a-e0e7-4652-ae19-77aa9e9ec22c",
+   "name": "Build Map Query",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const req = $('Read Request').item.json;\n// The HTTP node returns the JSON array as one item per element; a miss comes back as an empty item or an error.\nconst place = $json;\nconst bb = place.boundingbox;\nif (!Array.isArray(bb) || bb.length !== 4) return { json: { ...req, found: false, error: place.error ? 'geocoding failed: ' + (place.error.message ?? place.error) : 'city not found: ' + req.city } };\nconst [south, north, west, east] = bb.map(Number);\nconst q = '[out:json][timeout:25];nwr[~\"^(amenity|shop|craft|office|healthcare|leisure|tourism)$\"~\"^' + req.query + '$\",i][name](' + [south, west, north, east].join(',') + ');out center tags ' + Math.min(600, req.limit * 4) + ';';\nreturn { json: { ...req, found: true, place: place.display_name, overpass: q } };"
+   }
+  },
+  {
+   "id": "f8b87014-5cd9-426b-ab1f-5589939fda44",
+   "name": "City Found?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "08a70e78-2bbb-4b63-a5d5-c7b7fe6e39da",
+       "leftValue": "={{ $json.found }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "634f41c6-01f7-48db-afe9-ff08fb662bbd",
+   "name": "Reply 404",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 404
+    }
+   }
+  },
+  {
+   "id": "a8109873-b33d-4ab7-ae82-4418c27bc0fc",
+   "name": "Overpass (primary)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1440,
+    200
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "https://overpass.private.coffee/api/interpreter",
+    "options": {
+     "timeout": 25000,
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "user-agent",
+       "value": "GrowthTemplates/1.0 (self-hosted n8n)"
+      }
+     ]
+    },
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "data",
+       "value": "={{ $json.overpass }}"
+      }
+     ]
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "a21b6264-b9fb-4566-acf9-aa1a8294c5dd",
+   "name": "Primary Answered?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "6b836c4a-75bb-498a-abc9-6d8321df0f33",
+       "leftValue": "={{ Array.isArray($json.elements) }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "c8346889-b902-4ec9-a735-e165fc6576d6",
+   "name": "Overpass (fallback)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "https://overpass-api.de/api/interpreter",
+    "options": {
+     "timeout": 60000,
+     "response": {
+      "response": {
+       "neverError": true
+      }
+     }
+    },
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "user-agent",
+       "value": "GrowthTemplates/1.0 (self-hosted n8n)"
+      }
+     ]
+    },
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "data",
+       "value": "={{ $('Build Map Query').item.json.overpass }}"
+      }
+     ]
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "fbd0da2c-07f1-4bb0-a856-900bb561d273",
+   "name": "To Leads",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "jsCode": "      \nconst cleanEmail = (e) => { e = String(e ?? '').trim().toLowerCase(); return /^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e) ? e : ''; };\nconst domainOf = (u) => { const m = String(u ?? '').trim().toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#:\\s]+\\.[a-z]{2,})/); return m ? m[1] : ''; };\nconst FREE_MAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton|protonmail|gmx|msn)\\./;\nconst splitName = (n) => { const p = String(n ?? '').trim().split(/\\s+/).filter(Boolean); return { firstName: p[0] ?? '', lastName: p.slice(1).join(' ') }; };\nconst clip = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\n\n      const req = $('Build Map Query').first().json;\n      const res = $input.first().json;\n      if (!Array.isArray(res.elements)) {\n        return [{ json: { ok: false, error: 'The map servers did not answer - try again in a minute.', city: req.place, found: 0, withWebsite: 0, leads: [] } }];\n      }\n      const seen = new Set();\n      const leads = [];\n      for (const el of res.elements) {\n        const tg = el.tags ?? {};\n        if (!tg.name) continue;\n        const website = domainOf(tg.website ?? tg['contact:website'] ?? tg.url);\n        const email = cleanEmail(tg.email ?? tg['contact:email']);\n        const leadKey = email || website || 'osm-' + el.type + '-' + el.id;\n        if (seen.has(leadKey)) continue;\n        seen.add(leadKey);\n        leads.push({\n          leadKey,\n          email,\n          company: clip(tg.name, 200),\n          website,\n          phone: clip(tg.phone ?? tg['contact:phone'], 40),\n          city: clip(tg['addr:city'] ?? req.city, 80),\n          industry: req.query.replace(/_/g, ' '),\n          notes: clip([tg['addr:housenumber'], tg['addr:street'], tg['addr:postcode']].filter(Boolean).join(' '), 200),\n        });\n      }\n      // Businesses with a website first: those are the ones the enricher can find emails for.\n      leads.sort((a, b) => (b.website ? 1 : 0) - (a.website ? 1 : 0));\n      const picked = leads.slice(0, req.limit);\n      return [{ json: { ok: true, city: req.place, query: req.query, found: picked.length, withWebsite: picked.filter((l) => l.website).length, leads: picked } }];"
+   }
+  },
+  {
+   "id": "8f6bf98a-4cdc-4a96-a097-4eea3bf5c697",
+   "name": "Reply With Summary",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: $json.ok, error: $json.error, city: $json.city, found: $json.found, withWebsite: $json.withWebsite, sample: $json.leads.slice(0, 5).map(l => ({ company: l.company, website: l.website, phone: l.phone })) }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "ca673783-a7a3-469e-a0db-043a932c3d38",
+   "name": "Split Leads",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return $input.first().json.leads.map((l) => ({ json: l }));"
+   }
+  },
+  {
+   "id": "e63ab3f0-75fb-4b6f-a4d4-06814df7cefa",
+   "name": "Not In CRM Yet",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "rowNotExists",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "leadKey",
+       "condition": "eq",
+       "keyValue": "={{ $json.leadKey }}"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "91d78a3f-f9e8-4152-a040-337855d48187",
+   "name": "Add Lead",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    3120,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "leads"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "leadKey": "={{ $json.leadKey }}",
+      "email": "={{ $json.email }}",
+      "company": "={{ $json.company }}",
+      "website": "={{ $json.website }}",
+      "phone": "={{ $json.phone }}",
+      "city": "={{ $json.city }}",
+      "industry": "={{ $json.industry }}",
+      "notes": "={{ $json.notes }}",
+      "source": "local-finder",
+      "status": "new",
+      "sequenceStep": "={{ 0 }}",
+      "unsubscribed": "={{ false }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "leadKey",
+       "displayName": "leadKey",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "email",
+       "displayName": "email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "company",
+       "displayName": "company",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "website",
+       "displayName": "website",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "phone",
+       "displayName": "phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "city",
+       "displayName": "city",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "industry",
+       "displayName": "industry",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "notes",
+       "displayName": "notes",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "sequenceStep",
+       "displayName": "sequenceStep",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "number",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "unsubscribed",
+       "displayName": "unsubscribed",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "boolean",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "2db14f49-5824-4065-aa7a-1f16e4404b0e",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    3360,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const added = $input.all().map((i) => i.json);\nif (!added.length) return [];\nconst s = $('To Leads').first().json;\nreturn [{ json: { type: 'lead.batch', severity: 'success', title: added.length + ' new ' + s.query.replace(/_/g, ' ') + ' leads added from ' + s.city, message: added.slice(0, 15).map((l) => '- ' + l.company + (l.website ? ' (' + l.website + ')' : '')).join('\\n'), workflow: $workflow.name } }];"
+   }
+  },
+  {
+   "id": "374fbec1-21ed-4f6c-ae86-696b2cd5ec46",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    3600,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Search Request": {
+   "main": [
+    [
+     {
+      "node": "Read Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Request": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Geocode City",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 400",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Geocode City": {
+   "main": [
+    [
+     {
+      "node": "Build Map Query",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build Map Query": {
+   "main": [
+    [
+     {
+      "node": "City Found?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "City Found?": {
+   "main": [
+    [
+     {
+      "node": "Overpass (primary)",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 404",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Overpass (primary)": {
+   "main": [
+    [
+     {
+      "node": "Primary Answered?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Primary Answered?": {
+   "main": [
+    [
+     {
+      "node": "To Leads",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Overpass (fallback)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "To Leads": {
+   "main": [
+    [
+     {
+      "node": "Reply With Summary",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply With Summary": {
+   "main": [
+    [
+     {
+      "node": "Split Leads",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Split Leads": {
+   "main": [
+    [
+     {
+      "node": "Not In CRM Yet",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Not In CRM Yet": {
+   "main": [
+    [
+     {
+      "node": "Add Lead",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Add Lead": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Overpass (fallback)": {
+   "main": [
+    [
+     {
+      "node": "To Leads",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

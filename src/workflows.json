@@ -1,0 +1,289 @@
+[
+ {
+  "slug": "intent-signal-finder",
+  "title": "Buying-Intent Signal Finder",
+  "cat": "1. Lead generation",
+  "summary": "Watches the web for people asking for what you sell (\"looking for a marketing agency\", \"can anyone recommend...\"), filters out the noise with AI, and alerts you with a link and a suggested reply.",
+  "trigger": "Schedule: every 6 hours - or POST /webhook/leads/intent/run (X-Growth-Key)",
+  "nodes": 13,
+  "how": [
+   "For each phrase in intentPhrases it searches Hacker News (posts and comments, last 14 days) and Google News, plus any feeds in intentFeeds.",
+   "Posts already recorded in mentions are skipped, so each one is judged once.",
+   "AI decides whether the author is genuinely looking to buy/hire and drafts a helpful, non-salesy reply.",
+   "Every post is stored (kind intent); actionable ones trigger an alert with the link and the suggested reply. You reply by hand - nothing is posted automatically."
+  ]
+ },
+ {
+  "slug": "local-business-finder",
+  "title": "Local Business Lead Finder",
+  "cat": "1. Lead generation",
+  "summary": "Give it a business type and a city (\"dentist\", \"Austin, TX\") and it builds a prospect list from OpenStreetMap - name, website, phone, address - and adds the new ones to the CRM. Free, no API key.",
+  "trigger": "Webhook: POST /webhook/leads/local-finder/run (X-Growth-Key)",
+  "nodes": 18,
+  "how": [
+   "Geocodes the city with OpenStreetMap Nominatim to get its bounding box.",
+   "Asks the Overpass API for every mapped business of that type inside the box (falls back to a second Overpass server if the first is busy).",
+   "Normalizes each result into a lead keyed by email, else website domain, else its map ID.",
+   "Skips anything already in leads, inserts the rest as new / source local-finder.",
+   "\"Website Contact Enricher\" then finds emails for them, and \"AI Cold Email Personalizer\" drafts the outreach."
+  ]
+ },
+ {
+  "slug": "website-contact-enricher",
+  "title": "Website Contact Enricher",
+  "cat": "1. Lead generation",
+  "summary": "Takes leads that only have a website and fills in the rest: contact email, phone, LinkedIn, plus an AI summary of what the business does and two outreach hooks.",
+  "trigger": "Schedule: hourly - or POST /webhook/leads/enrich/run (X-Growth-Key)",
+  "nodes": 17,
+  "how": [
+   "Picks up to 15 new leads that have a website but no research yet.",
+   "Reads the homepage; if no email is on it, follows the contact / about page.",
+   "Chooses the best email found (same domain as the website first) and collects phone + LinkedIn.",
+   "AI summarizes the business and suggests two specific, true hooks for outreach.",
+   "The lead is updated and moved to enriched, ready for \"AI Cold Email Personalizer\"."
+  ]
+ },
+ {
+  "slug": "inbound-lead-qualifier",
+  "title": "Inbound Lead Capture + AI Qualification",
+  "cat": "2. Lead capture & qualification",
+  "summary": "Speed-to-lead: a form submission is validated, scored 0-100 against your ideal client, saved to the CRM, answered with a personal reply within seconds, and hot leads alert you immediately.",
+  "trigger": "Webhook: POST /webhook/lead/inbound (public - point your website form here)",
+  "nodes": 16,
+  "how": [
+   "The webhook receives the form (name, email, company, website, phone, message, optional source). A hidden hp honeypot field silently drops bots.",
+   "Invalid submissions get a 400; valid ones get an instant 200 so the form never waits on the AI.",
+   "AI scores the lead against your ICP and offer, explains why, and drafts a short personal reply.",
+   "The lead is upserted into leads (keyed by email) with score, reason and status qualified (score >= hotLeadScore) or new.",
+   "The reply is emailed to the lead; you get an alert (marked hot when it is)."
+  ]
+ },
+ {
+  "slug": "lead-magnet-delivery",
+  "title": "Lead Magnet Delivery",
+  "cat": "2. Lead capture & qualification",
+  "summary": "Someone opts in for your checklist / guide: they get it by email instantly, land in the CRM as a warm lead, and flow into the outreach sequence for follow-up.",
+  "trigger": "Webhook: POST /webhook/lead/magnet (public - point your opt-in form here)",
+  "nodes": 13,
+  "how": [
+   "The webhook receives email (and optionally name, company, website).",
+   "The lead is upserted with source lead-magnet; a returning lead keeps their status and unsubscribe choice.",
+   "A delivery email with the download link goes out immediately (no AI involved - this one is a fixed, editable template).",
+   "Because the lead is new with an email, \"AI Cold Email Personalizer\" picks them up on its next run and drafts a warm follow-up."
+  ]
+ },
+ {
+  "slug": "cold-email-personalizer",
+  "title": "AI Cold Email Personalizer",
+  "cat": "3. Outreach",
+  "summary": "For every fresh lead with an email, reads their website, writes a first-touch email that references something real about them, and queues it for your approval.",
+  "trigger": "Schedule: weekdays 08:00 - or POST /webhook/outreach/personalize/run (X-Growth-Key)",
+  "nodes": 15,
+  "how": [
+   "Picks leads with status new or enriched, an email, no outreach yet, not unsubscribed, not from the inbound form (those already got a reply). Capped at outreach.dailyCap per run.",
+   "Fetches each lead's website for real context. If the site cannot be read, the email is written without site-specific claims.",
+   "AI drafts subject + body in your voice. Lead-magnet opt-ins get a warm follow-up instead of a cold open.",
+   "The draft goes into outreach_queue as pending_approval (or approved when outreach.autoApprove is on) and the lead becomes outreach_drafted.",
+   "One alert lists every draft with signed Approve / Reject links. \"Outreach Sequence Sender\" sends whatever is approved."
+  ]
+ },
+ {
+  "slug": "reply-classifier",
+  "title": "Reply Detector + Classifier",
+  "cat": "3. Outreach",
+  "summary": "When a lead replies, classifies the reply (interested, question, not interested, out of office, unsubscribe), updates the CRM so follow-ups stop, and alerts you with a suggested response.",
+  "trigger": "IMAP inbox watcher (once IMAP_* is set in .env) - or POST /webhook/outreach/reply (X-Growth-Key)",
+  "nodes": 12,
+  "how": [
+   "A new email arrives (IMAP) or is posted to the webhook as { from, subject, text }.",
+   "Only mail from an address that is in leads continues - everything else is ignored.",
+   "AI classifies the reply and drafts a suggested response.",
+   "The lead is updated: interested/question -> replied; not interested -> lost; unsubscribe -> unsubscribed; out-of-office leaves the sequence running.",
+   "You get an alert (high priority when they are interested) with the summary and suggested reply."
+  ]
+ },
+ {
+  "slug": "sequence-sender",
+  "title": "Outreach Sequence Sender",
+  "cat": "3. Outreach",
+  "summary": "Sends approved outreach emails under a daily cap, adds a compliant footer with a one-click unsubscribe, then drafts the next follow-up in the sequence.",
+  "trigger": "Schedule: every 15 min, weekdays 08:00-17:59 - or POST /webhook/outreach/send/run (X-Growth-Key)",
+  "nodes": 26,
+  "how": [
+   "Loads approved rows whose sendAfter has passed and trims them to what is left of today's outreach.dailyCap.",
+   "Re-checks each lead right before sending: unsubscribed, replied, booked, client or lost leads are skipped (so follow-ups stop the moment someone answers).",
+   "Appends your name, postal address and a signed unsubscribe link, then sends through Core - Send Email.",
+   "Marks the row sent, moves the lead to contacted and records the step.",
+   "If the sequence has steps left, AI drafts the follow-up now and schedules it outreach.followUpDays later, pending approval."
+  ]
+ },
+ {
+  "slug": "unsubscribe",
+  "title": "Unsubscribe Handler",
+  "cat": "3. Outreach",
+  "summary": "The unsubscribe link in every outreach email. One click on the confirm button and the lead is suppressed everywhere - no further emails are sent to them.",
+  "trigger": "Webhook: GET + POST /webhook/unsubscribe (public - linked from every outreach email)",
+  "nodes": 15,
+  "how": [
+   "GET shows a confirm page (so link scanners in mail clients cannot unsubscribe people by accident).",
+   "POST verifies the link signature, sets unsubscribed = true and status unsubscribed on the lead.",
+   "\"Outreach Sequence Sender\" and \"AI Cold Email Personalizer\" both refuse unsubscribed leads, so queued follow-ups are skipped."
+  ]
+ },
+ {
+  "slug": "content-idea-generator",
+  "title": "Weekly Content Idea Generator",
+  "cat": "4. Social content",
+  "summary": "Every Monday it reads what your niche talked about last week and hands you ten content ideas - each with a hook, an angle for your audience, a format and the story that inspired it.",
+  "trigger": "Schedule: Mondays 07:00 - or POST /webhook/content/ideas/run (X-Growth-Key)",
+  "nodes": 12,
+  "how": [
+   "Searches Hacker News (most-upvoted stories) and Google News for each of your nicheKeywords over the last 7 days.",
+   "Collects the top headlines into one brief.",
+   "AI proposes 10 ideas tied to those stories and to your offer - not generic listicles.",
+   "Ideas are saved to content_ideas (status new) and sent to you as one digest."
+  ]
+ },
+ {
+  "slug": "content-repurposer",
+  "title": "Content Repurposer",
+  "cat": "4. Social content",
+  "summary": "Hand it a blog post URL (or raw text / a transcript) and it writes native posts for LinkedIn, X and Facebook in your voice, schedules them across the coming days, and asks for approval.",
+  "trigger": "Webhook: POST /webhook/content/repurpose (X-Growth-Key)",
+  "nodes": 20,
+  "how": [
+   "Takes url and/or text (plus optional title, platforms). With only a URL it reads the page itself.",
+   "AI writes one post per platform - each built for that platform, not one text pasted three times. X posts are kept under 280 characters.",
+   "Posts are saved to social_posts with staggered scheduledFor slots starting tomorrow 09:00, as pending_approval (or approved with social.autoApprove).",
+   "The response returns the drafts; an alert carries signed Approve / Reject links. \"Social Post Scheduler + Publisher\" posts what is approved."
+  ]
+ },
+ {
+  "slug": "post-scheduler-publisher",
+  "title": "Social Post Scheduler + Publisher",
+  "cat": "4. Social content",
+  "summary": "Your content calendar on autopilot: publishes every approved post when its scheduled time arrives, records the result, and tells you what went out.",
+  "trigger": "Schedule: every 15 minutes - or POST /webhook/social/publish/run (X-Growth-Key)",
+  "nodes": 9,
+  "how": [
+   "Loads approved posts whose scheduledFor has passed (max 5 per run, oldest first).",
+   "Sends each through Core - Publish Social - live for platforms you switched on, dry run for the rest.",
+   "Marks the row published (with mode + platform post ID) or failed (with the error).",
+   "Sends one summary alert per run."
+  ]
+ },
+ {
+  "slug": "brand-mention-monitor",
+  "title": "Brand Mention Monitor",
+  "cat": "5. Social listening",
+  "summary": "Tracks every new mention of your brand in the news and on Hacker News, reads the sentiment, and alerts you right away when something is negative or needs a response.",
+  "trigger": "Schedule: every 2 hours - or POST /webhook/listening/mentions/run (X-Growth-Key)",
+  "nodes": 13,
+  "how": [
+   "Searches Google News and Hacker News for each exact phrase in brandKeywords (last 30 days), plus any RSS feeds in brandFeeds.",
+   "Mentions already in the mentions table are skipped.",
+   "AI labels sentiment, summarizes the mention in one sentence and flags whether you should respond.",
+   "Everything is stored (kind brand); negative or needs-response mentions alert you immediately."
+  ]
+ },
+ {
+  "slug": "competitor-watch",
+  "title": "Competitor Watch",
+  "cat": "5. Social listening",
+  "summary": "Follows your competitors' blogs and news feeds and sends you a short brief when they publish something: what they are pushing, and how you could respond.",
+  "trigger": "Schedule: daily 07:30 - or POST /webhook/listening/competitors/run (X-Growth-Key)",
+  "nodes": 12,
+  "how": [
+   "Reads the RSS/Atom feed of every entry in competitors (name + feed URL).",
+   "Keeps items from the last 14 days that are not yet in mentions, stores them (kind competitor).",
+   "If anything is new, AI writes one brief: the pattern across their posts and a concrete counter-move for each.",
+   "A quiet day sends nothing."
+  ]
+ },
+ {
+  "slug": "client-onboarding",
+  "title": "Client Onboarding Sequence",
+  "cat": "6. Client conversion",
+  "summary": "When a deal closes: the client gets a welcome email with clear next steps, you get your internal kickoff checklist, and timed check-ins go out on day 3, 14 and 30 without you remembering.",
+  "trigger": "Webhook: POST /webhook/client/won (X-Growth-Key) - plus a daily 09:00 check-in run (or POST /webhook/client/onboarding/run)",
+  "nodes": 22,
+  "how": [
+   "Post { email, name, company, service } when a client signs (from your CRM, Stripe, a form, or by hand).",
+   "The client is saved to clients (status onboarding), the matching lead becomes client (which stops all outreach to them).",
+   "A welcome email goes out immediately; you get an alert with the kickoff checklist.",
+   "Every morning the workflow sends any check-in that is due (day 3, 14, 30). After day 30 the client becomes active.",
+   "No AI here on purpose: client-facing onboarding copy is fixed text you control word for word."
+  ]
+ },
+ {
+  "slug": "meeting-prep-brief",
+  "title": "Meeting Booked \u2192 Prep Brief",
+  "cat": "6. Client conversion",
+  "summary": "The moment a call is booked, it researches the person's company and emails you a one-page brief: who they are, what they probably need, talking points, questions to ask and red flags.",
+  "trigger": "Webhook: POST /webhook/meeting/booked?key=... (paste into Cal.com / Calendly webhooks; `npm run urls` prints the full URL)",
+  "nodes": 18,
+  "how": [
+   "Accepts Cal.com (BOOKING_CREATED), Calendly (invitee.created) or a plain { name, email, company, website, startTime, notes } body. The key query parameter must match, so strangers cannot trigger it.",
+   "Finds the lead in the CRM if they are already there, and works out their website (given, or from a business email domain).",
+   "Reads the website and has AI write the brief using your offer as the lens.",
+   "Upserts the lead with status meeting (which also stops any outreach follow-ups) and emails the brief to ownerEmail."
+  ]
+ },
+ {
+  "slug": "proposal-generator",
+  "title": "Proposal Generator",
+  "cat": "6. Client conversion",
+  "summary": "Turn discovery-call notes into a structured proposal draft in a minute. It lands in your inbox for review - nothing is sent to the prospect automatically.",
+  "trigger": "Webhook: POST /webhook/proposal/generate (X-Growth-Key)",
+  "nodes": 14,
+  "how": [
+   "Post the prospect and what you learned: name, email, company, needs (required), budget, timeline, notes.",
+   "AI drafts the proposal: their situation in their words, the outcome, scope, timeline, investment and next steps - built only from your notes and your service list.",
+   "Pricing is taken from what you supplied (or your pricing note); anything unknown is left as a clearly marked [TO CONFIRM] gap rather than invented.",
+   "The draft is saved to proposals (status draft) and emailed to you as HTML, ready to edit and forward."
+  ]
+ },
+ {
+  "slug": "lead-reactivation",
+  "title": "Cold Lead Reactivation",
+  "cat": "7. Retention & referrals",
+  "summary": "Finds leads who went quiet after your sequence ended and drafts one fresh, value-first email for each - a new angle, not another \"just checking in\" - queued for your approval.",
+  "trigger": "Schedule: Mondays 10:00 - or POST /webhook/outreach/reactivate/run (X-Growth-Key)",
+  "nodes": 13,
+  "how": [
+   "Picks leads still contacted whose whole sequence was sent and whose last email is older than outreach.reactivateAfterDays (default 60). Unsubscribed leads and anyone who replied are never picked. Max 20 per run.",
+   "AI writes a short re-engagement email using what the CRM knows about them.",
+   "The draft is queued in outreach_queue for approval; the lead becomes reactivation_drafted so they are not picked again.",
+   "\"Outreach Sequence Sender\" sends approved drafts with the usual footer and unsubscribe link. No further follow-ups are generated after a reactivation email."
+  ]
+ },
+ {
+  "slug": "review-request-router",
+  "title": "Review Request + Feedback Router",
+  "cat": "7. Retention & referrals",
+  "summary": "Asks a client for a rating when the work is done, captures private feedback, invites them to your public review page, and flags low ratings so you can follow up personally.",
+  "trigger": "Webhook: POST /webhook/client/completed (X-Growth-Key) to ask - GET/POST /webhook/review is the rating page clients land on",
+  "nodes": 27,
+  "how": [
+   "Post { email } for a client in the clients table when a project wraps up.",
+   "They get an email with five star links, each signed for that client.",
+   "A link opens a short page with the rating pre-selected and an optional comment box; submitting records the rating + feedback on the client row.",
+   "Every client sees a thank-you and the link to your public review page (reviewUrl). Everyone gets the same invitation whatever they rated: showing the public link only to happy clients (\"review gating\") breaks Google's review policy and FTC rules, so this template does not do it.",
+   "You get an alert with the rating and comment; 3 stars or fewer is flagged so you can follow up personally."
+  ]
+ },
+ {
+  "slug": "weekly-growth-digest",
+  "title": "Weekly Growth Digest",
+  "cat": "8. Reporting",
+  "summary": "One email every Monday with what the whole system produced: new leads by source, emails sent and reply rate, meetings, clients won, posts published, what is waiting on you - compared with the week before, plus a short AI read on where to focus.",
+  "trigger": "Schedule: Mondays 08:00 - or POST /webhook/reports/weekly/run (X-Growth-Key)",
+  "nodes": 16,
+  "how": [
+   "Reads all six tables.",
+   "Computes this week vs last week in code (the numbers never come from the AI).",
+   "AI gets only the computed numbers and writes a headline, what went well, what to watch and one focus for next week.",
+   "The digest is emailed to ownerEmail as HTML and logged as an event."
+  ]
+ }
+]

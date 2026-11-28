@@ -1,0 +1,543 @@
+{
+ "name": "Proposal Generator",
+ "nodes": [
+  {
+   "id": "ce1dd90f-547e-4b34-a88b-1081afad0c48",
+   "name": "Proposal Request",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "proposal/generate",
+    "responseMode": "responseNode",
+    "authentication": "headerAuth",
+    "options": {}
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "name": "Growth - Webhook Auth"
+    }
+   }
+  },
+  {
+   "id": "3f3c5769-9b2c-4151-af41-f3f4ed2bbe7a",
+   "name": "Load Config",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreConfig",
+     "cachedResultName": "Core - Config"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "31dac72a-a606-48ed-a3f5-7e388d284ac0",
+   "name": "Read Request",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "    \nconst cleanEmail = (e) => { e = String(e ?? '').trim().toLowerCase(); return /^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$/.test(e) ? e : ''; };\nconst domainOf = (u) => { const m = String(u ?? '').trim().toLowerCase().match(/^(?:https?:\\/\\/)?(?:www\\.)?([^\\/?#:\\s]+\\.[a-z]{2,})/); return m ? m[1] : ''; };\nconst FREE_MAIL = /^(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|aol|proton|protonmail|gmx|msn)\\./;\nconst splitName = (n) => { const p = String(n ?? '').trim().split(/\\s+/).filter(Boolean); return { firstName: p[0] ?? '', lastName: p.slice(1).join(' ') }; };\nconst clip = (s, n) => String(s ?? '').replace(/\\s+/g, ' ').trim().slice(0, n);\n\n    const b = $json.body ?? {};\n    const req = { name: clip(b.name, 120), email: cleanEmail(b.email), company: clip(b.company, 200), needs: String(b.needs ?? '').trim().slice(0, 6000), budget: clip(b.budget, 200), timeline: clip(b.timeline, 200), notes: String(b.notes ?? '').trim().slice(0, 6000) };\n    const error = req.needs.length < 20 ? '\"needs\" is required - a sentence or two about what the prospect wants' : null;\n    return { json: { valid: !error, error, req, cfg: $json.cfg } };"
+   }
+  },
+  {
+   "id": "5bb8a5ef-62f6-4f19-ad07-e3c2c07c0e59",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "664b7745-3b62-4096-ac01-007fcf587f83",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "69b84d73-2d98-46be-ab23-061e3ebd665d",
+   "name": "Reply 400",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "cf18857f-c76c-4556-a83f-00862499acfc",
+   "name": "Proposal Prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { req, cfg } = $json;\nreturn {\n  json: {\n    effort: 'high',\n    system:\n      'You write client proposals for ' + cfg.company + '.\\nWhat we sell: ' + cfg.offer + '\\nServices we can include: ' + cfg.services.join('; ') + '\\nPricing guidance: ' + cfg.pricing + '\\nVoice: ' + cfg.tone + '\\n\\n' +\n      'Write to the prospect (\"you\"). Build the proposal only from the discovery notes and the services above. ' +\n      'Do not invent results, case studies, guarantees, team members or prices. Where a needed fact is missing (exact price, start date, deliverable count), write [TO CONFIRM: what is missing] so the reviewer can fill it in. ' +\n      'Sections, in order: Your situation; The outcome; What we will do (scope as concrete deliverables); Timeline; Investment; Next steps. Each section body is plain text with short paragraphs or \"- \" bullet lines.',\n    prompt: 'Discovery notes:\\n' + JSON.stringify(req, null, 2),\n    schema: {\n      type: 'object',\n      properties: {\n        title: { type: 'string' },\n        summary: { type: 'string' },\n        sections: { type: 'array', items: { type: 'object', properties: { heading: { type: 'string' }, body: { type: 'string' } }, required: ['heading', 'body'], additionalProperties: false } },\n        investment: { type: 'string' },\n      },\n      required: ['title', 'summary', 'sections', 'investment'],\n      additionalProperties: false,\n    },\n    context: { req, cfg },\n  },\n};"
+   }
+  },
+  {
+   "id": "83ea72dd-40ab-4227-a27f-b493523e6835",
+   "name": "Write Proposal",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreLlm",
+     "cachedResultName": "Core - LLM"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "6452d14c-871d-4cb4-ab54-f3b462b9dcf5",
+   "name": "Render Proposal",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const { req, cfg, ai } = $json;\nconst p = ai.data;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst body = (t) => {\n  const out = []; let list = [];\n  const flush = () => { if (list.length) { out.push('<ul style=\"margin:0 0 12px;padding-left:20px\">' + list.map((l) => '<li>' + l + '</li>').join('') + '</ul>'); list = []; } };\n  for (const line of String(t ?? '').split('\\n')) {\n    const s = line.trim();\n    if (/^[-*\u2022]\\s+/.test(s)) list.push(esc(s.replace(/^[-*\u2022]\\s+/, '')));\n    else { flush(); if (s) out.push('<p style=\"margin:0 0 12px\">' + esc(s) + '</p>'); }\n  }\n  flush();\n  return out.join('').replace(/\\[TO CONFIRM:[^\\]]*\\]/g, (m) => '<mark>' + m + '</mark>');\n};\nconst html =\n  '<div style=\"font-family:Georgia,serif;font-size:16px;line-height:1.6;color:#1c1e21;max-width:680px\">' +\n  '<p style=\"font:13px Arial,sans-serif;color:#777;margin:0 0 6px\">Proposal from ' + esc(cfg.company) + (req.company ? ' for ' + esc(req.company) : '') + '</p>' +\n  '<h1 style=\"font-size:26px;margin:0 0 10px\">' + esc(p.title) + '</h1><p style=\"font-size:17px;color:#444\">' + esc(p.summary) + '</p>' +\n  (p.sections ?? []).map((s) => '<h2 style=\"font-size:19px;margin:26px 0 8px\">' + esc(s.heading) + '</h2>' + body(s.body)).join('') +\n  '</div>';\nconst gaps = (html.match(/\\[TO CONFIRM:/g) || []).length;\nreturn { json: { email: req.email, name: req.name, company: req.company, title: p.title, summary: p.summary, bodyHtml: html, priceNote: p.investment, status: 'draft', gaps, cfg } };"
+   }
+  },
+  {
+   "id": "963ad04e-ecd0-47a1-abe8-3e72ff4a7774",
+   "name": "Save Draft",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "name",
+     "value": "proposals"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "email": "={{ $json.email }}",
+      "name": "={{ $json.name }}",
+      "company": "={{ $json.company }}",
+      "title": "={{ $json.title }}",
+      "summary": "={{ $json.summary }}",
+      "bodyHtml": "={{ $json.bodyHtml }}",
+      "priceNote": "={{ $json.priceNote }}",
+      "status": "={{ $json.status }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "email",
+       "displayName": "email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "name",
+       "displayName": "name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "company",
+       "displayName": "company",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "title",
+       "displayName": "title",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "summary",
+       "displayName": "summary",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "bodyHtml",
+       "displayName": "bodyHtml",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "priceNote",
+       "displayName": "priceNote",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "readOnly": false,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "882fd348-c58d-4567-a9b0-8923835c48a1",
+   "name": "Review Email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const row = $json;\nconst d = $('Render Proposal').item.json;\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst banner = '<div style=\"font:14px Arial,sans-serif;background:#fff8e1;border:1px solid #f0d98a;border-radius:8px;padding:12px 16px;margin:0 0 24px\">Draft for your review - not sent to ' + esc(d.name || d.company || 'the prospect') + (d.email ? ' (' + esc(d.email) + ')' : '') + '. ' + (d.gaps ? '<b>' + d.gaps + ' highlighted [TO CONFIRM] gap' + (d.gaps === 1 ? '' : 's') + '</b> to fill in before sending.' : 'Check every figure before sending.') + '</div>';\nreturn { json: { to: d.cfg.ownerEmail, subject: 'Proposal draft: ' + d.title, html: banner + d.bodyHtml, fromName: 'Growth Automations', context: { id: row.id, title: d.title, company: d.company, gaps: d.gaps } } };"
+   }
+  },
+  {
+   "id": "6d1b5d61-a709-4e72-afb4-48fb487cbbbc",
+   "name": "Email Draft To Me",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreSendEmail",
+     "cachedResultName": "Core - Send Email"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  },
+  {
+   "id": "064ddc84-5f91-4c65-a133-753613a1758e",
+   "name": "Reply With ID",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, id: $json.id, title: $json.title, emailedForReview: $json.email.sent }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "96f446f2-a8c1-4eb4-a68d-228e0309e967",
+   "name": "Alert",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const d = $json;\nreturn { json: { type: 'proposal.drafted', severity: 'info', title: 'Proposal drafted' + (d.company ? ' for ' + d.company : '') + ': ' + d.title, message: (d.gaps ? d.gaps + ' [TO CONFIRM] gaps to fill in. ' : '') + 'Review it in your inbox or in the proposals table (row ' + d.id + ').', workflow: $workflow.name, skipEmail: true } };"
+   }
+  },
+  {
+   "id": "4053f91a-1876-498b-aedc-f305fe8dae61",
+   "name": "Notify",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "gtCoreNotify",
+     "cachedResultName": "Core - Notify"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": true
+    },
+    "mode": "each",
+    "options": {}
+   }
+  }
+ ],
+ "connections": {
+  "Proposal Request": {
+   "main": [
+    [
+     {
+      "node": "Load Config",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Load Config": {
+   "main": [
+    [
+     {
+      "node": "Read Request",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Request": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Proposal Prompt",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reply 400",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Proposal Prompt": {
+   "main": [
+    [
+     {
+      "node": "Write Proposal",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write Proposal": {
+   "main": [
+    [
+     {
+      "node": "Render Proposal",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Render Proposal": {
+   "main": [
+    [
+     {
+      "node": "Save Draft",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save Draft": {
+   "main": [
+    [
+     {
+      "node": "Review Email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Review Email": {
+   "main": [
+    [
+     {
+      "node": "Email Draft To Me",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Email Draft To Me": {
+   "main": [
+    [
+     {
+      "node": "Reply With ID",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply With ID": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Alert": {
+   "main": [
+    [
+     {
+      "node": "Notify",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "errorWorkflow": "gtCoreErrorHandler",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}
