@@ -143,6 +143,7 @@ export function Build() {
           </article>
         ))}
       </div>
+      <div className="swipe mono" aria-hidden="true">Swipe →</div>
       <div className="bld__stack fade">{TC_STACK.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
     </section>
   )
@@ -274,6 +275,7 @@ export function Process() {
             <p>Same calendar, same report, no surprises. That is the whole job.</p>
           </div>
         </div>
+        <div className="swipe mono" aria-hidden="true">Swipe →</div>
       </div>
     </section>
   )

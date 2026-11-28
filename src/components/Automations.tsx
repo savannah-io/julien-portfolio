@@ -110,7 +110,9 @@ function Diagram({ slug }: { slug: string }) {
     for (const n of ns) { const r = rank.get(n.name) || 0; cols.set(r, [...(cols.get(r) || []), n]) }
     const nCols = Math.max(...cols.keys()) + 1
     const colW = NW + 64, gapY = 16, rowGap = 64
-    const perRow = Math.max(1, Math.min(nCols, Math.floor((cw - 48 + 64) / colW)))
+    // a phone panel would fit one column per row and stack twenty rows: keep the desktop shape and let the box pan instead
+    const eff = cw < 700 ? 980 : cw
+    const perRow = Math.max(1, Math.min(nCols, Math.floor((eff - 48 + 64) / colW)))
     const at = new Map<string, { x: number; y: number; row: number; rank: number }>()
     let rowTop = 24, rowH = 0, row = 0
     for (let c = 0; c < nCols; c++) {
@@ -138,7 +140,7 @@ function Diagram({ slug }: { slug: string }) {
         }
       }))
     }
-    return { ns, at, edges, W, H }
+    return { ns, at, edges, W, H, s: cw < 700 ? 0.78 : 1 }
   }, [wf, cw])
 
   const hot = hover ? lay?.edges.filter((e) => e.a === hover || e.b === hover) : []
@@ -150,7 +152,7 @@ function Diagram({ slug }: { slug: string }) {
       {!lay ? <div className="wfv__load mono">Loading…</div> : (
         <>
           <div className="wfv__scroll" data-lenis-prevent>
-            <svg key={slug} className="wfv__svg" viewBox={`0 0 ${lay.W} ${lay.H}`} width={lay.W} height={lay.H} role="img" aria-label={`${slug} workflow diagram`}>
+            <svg key={slug} className="wfv__svg" viewBox={`0 0 ${lay.W} ${lay.H}`} width={lay.W * lay.s} height={lay.H * lay.s} role="img" aria-label={`${slug} workflow diagram`}>
               <defs>
                 {lay.edges.map((e, i) => <path key={e.k} id={`${slug}-e${i}`} d={e.d} fill="none" />)}
               </defs>
@@ -176,7 +178,7 @@ function Diagram({ slug }: { slug: string }) {
             </svg>
           </div>
           <p className="wfv__cap">
-            {hn ? <><b>{hn.name}</b><span>{LABEL[family(hn)]}{hn.notes ? ` · ${hn.notes}` : ''}</span></> : <><b>{lay.ns.length} nodes, {lay.edges.length} wires.</b><span>Hover a node to see what it touches.</span></>}
+            {hn ? <><b>{hn.name}</b><span>{LABEL[family(hn)]}{hn.notes ? ` · ${hn.notes}` : ''}</span></> : <><b>{lay.ns.length} nodes, {lay.edges.length} wires.</b><span>{lay.s < 1 ? 'Drag to pan. Tap a node to see what it touches.' : 'Hover a node to see what it touches.'}</span></>}
           </p>
         </>
       )}
@@ -187,6 +189,8 @@ function Diagram({ slug }: { slug: string }) {
 export function Automations() {
   const [cur, setCur] = useState(0)
   const man = MANIFEST as Entry[]
+  const [pick, setPick] = useState(man[0].slug)
+  const picked = man.find((m) => m.slug === pick)!
   const f = FEATURED[cur]
   const entry = man.find((m) => m.slug === f.slug)!
   return (
@@ -224,22 +228,22 @@ export function Automations() {
         <Diagram slug={f.slug} />
       </div>
 
-      <div className="auto__all">
+      <div className="auto__all fade">
         <div className="auto__all-head"><span className="sec__num"><b>All {man.length}</b></span><span className="mono">{man.reduce((a, m) => a + m.nodes, 0)} nodes · every file downloads</span></div>
-        {Array.from(new Set(man.map((m) => m.cat))).map((cat) => (
-          <div className="auto__group" key={cat}>
-            <div className="auto__cat mono">{cat.replace(/^\d+\. /, '')}</div>
-            <div className="auto__grid">
-              {man.filter((m) => m.cat === cat).map((m) => (
-                <a className="auto__card fade" key={m.slug} href={`/workflows/${m.slug}.json`} download={`${m.slug}.json`} data-cursor="Save">
-                  <h4>{m.title}</h4>
-                  <p>{LINE[m.slug] || m.summary}</p>
-                  <div className="auto__card-foot"><span className="mono">{m.nodes} nodes</span><span className="auto__dl">Download ↓</span></div>
-                </a>
+        <div className="auto__dlrow">
+          <label className="auto__sel">
+            <span className="mono">Workflow</span>
+            <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Choose a workflow to download">
+              {Array.from(new Set(man.map((m) => m.cat))).map((cat) => (
+                <optgroup key={cat} label={cat.replace(/^\d+\. /, '')}>
+                  {man.filter((m) => m.cat === cat).map((m) => <option key={m.slug} value={m.slug}>{m.title}</option>)}
+                </optgroup>
               ))}
-            </div>
-          </div>
-        ))}
+            </select>
+          </label>
+          <a className="btn btn--fill" href={`/workflows/${pick}.json`} download={`${pick}.json`} data-cursor="Save">Download ↓</a>
+        </div>
+        <p className="auto__dlline"><b>{picked.title}.</b> {LINE[picked.slug] || picked.summary} <span className="mono">{picked.nodes} nodes · {picked.cat.replace(/^\d+\. /, '')}</span></p>
       </div>
     </section>
   )

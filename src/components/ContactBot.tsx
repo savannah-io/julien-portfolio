@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 const EMAIL = 'j.cmcclanahan1@gmail.com'
 const PHONE = '+14703503601'
 const PHONE_SHOW = '470-350-3601'
+// optional: a Web3Forms access key (VITE_W3F_KEY in Cloudflare's build env) delivers messages straight to the inbox.
+// Without it the visitor sends through their own mail or SMS app.
+const W3F_KEY = (import.meta as any).env?.VITE_W3F_KEY as string | undefined
 
 type Chip = { label: string; act: string; href?: string }
 type Msg = { id: number; from: 'bot' | 'me'; text: string; chips?: Chip[] }
@@ -93,7 +96,7 @@ export function ContactBot() {
         ]); break
       case 'skills':
         me('What does he do?')
-        say('Marketing: content, SEO, social, video, reporting. Three years at an agency, promoted twice. Builds with AI: sites, agentic n8n workflows, ad automations, ComfyUI pipelines, Postgres backends. React, Node, Python, SQL. He built this site.', [
+        say('Marketing: content, SEO, social, video, reporting. Three years at an agency, promoted twice. Builds with AI: sites, agentic n8n workflows, ad automations, image and video pipelines, Postgres backends. React, Node, Python, SQL. He built this site.', [
           { label: 'Resume (PDF)', act: 'link', href: '/resume.pdf' },
           { label: 'Leave a message', act: 'message' },
         ]); break
@@ -125,7 +128,14 @@ export function ContactBot() {
       say(d.msg ? 'And the message. Keep what you typed, or write a new one.' : 'And the message?', d.msg ? [{ label: 'Keep what I typed', act: 'use-draft' }] : undefined)
     } else if (step === 'msg') {
       d.msg = t; setStep('home')
-      say('Got it. Send it however you like. Julien replies same day.', SEND())
+      if (W3F_KEY) {
+        setTyping(true)
+        fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ access_key: W3F_KEY, subject: `Portfolio chat: ${d.name}`, name: d.name, reach: d.reach, message: d.msg, from_name: 'J (portfolio chat)' }) })
+          .then((r) => r.ok ? r.json() : Promise.reject(r))
+          .then(() => { setTyping(false); say('Sent. Julien replies same day.', AGAIN, 200) })
+          .catch(() => { setTyping(false); say("Couldn't send from here. Pick one:", SEND(), 200) })
+      } else say('Got it. Send it however you like. Julien replies same day.', SEND())
     } else {
       const s = t.toLowerCase()
       if (/\b(resume|cv)\b/.test(s)) say('Here it is.', [{ label: 'Resume (PDF)', act: 'link', href: '/resume.pdf' }, { label: 'Leave a message', act: 'message' }])

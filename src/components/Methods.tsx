@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '../store'
 
 // Three short flows, one per lane. Pills are plain HTML (they wrap on a phone); a canvas on top carries dots that
 // run from each step to the next, so the method reads as motion. Hover or tap a step for the one-line detail.
@@ -94,13 +95,22 @@ function Row({ flow }: { flow: Flow }) {
 }
 
 export function Methods() {
+  const mobile = useStore((s) => s.mobile)
+  const [cur, setCur] = useState(0)
   return (
     <div className="mths fade">
       <div className="mths__head">
         <span className="sec__num"><b>How</b> &nbsp;a thing gets made</span>
         <span className="mono">Same loop every month</span>
       </div>
-      {FLOWS.map((f) => <Row key={f.k} flow={f} />)}
+      {mobile ? (
+        <>
+          <div className="mths__tabs" role="tablist">
+            {FLOWS.map((f, i) => <button key={f.k} role="tab" aria-selected={cur === i} className={`auto__tab ${cur === i ? 'is-on' : ''}`} onClick={() => setCur(i)}>{f.t}</button>)}
+          </div>
+          <Row key={FLOWS[cur].k} flow={FLOWS[cur]} />
+        </>
+      ) : FLOWS.map((f) => <Row key={f.k} flow={f} />)}
     </div>
   )
 }
