@@ -19,7 +19,7 @@ Needs Node 20+. WebGL is required for the 3D layer; without it the page still re
 
 ## Deploy
 
-Live at **https://julienmcclanahan.com** (Cloudflare Pages, custom domain). Pages watches this repo's `main` branch and redeploys on every push: build `npm run build`, output `dist`.
+Live at **https://www.julienmcclanahan.com** (the bare domain redirects there). Hosted on Vercel, which redeploys from the `main` branch of the **public** repo `savannah-io/julien-portfolio` on every push (build `npm run build`, output `dist`). This private repo is not what deploys: run `tools/push_site.sh "message"` to copy the portfolio into the public repo. It also carries the images, videos and QR svg that this repo's media rule keeps out of git, and it builds before pushing.
 
 ## Where things live
 
