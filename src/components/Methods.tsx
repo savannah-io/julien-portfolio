@@ -6,7 +6,7 @@ import { useStore } from '../store'
 type Flow = { k: string; t: string; steps: [string, string][] }
 const FLOWS: Flow[] = [
   { k: 'content', t: 'A piece of content', steps: [
-    ['Keyword research', 'Search Console, competitors, what buyers actually ask.'],
+    ['Keyword research', 'Search terms, competitors, what buyers actually ask.'],
     ['Brief', 'Goal, keyword, outline, links to earn, length.'],
     ['Draft', 'Written to the brief, in the client’s voice.'],
     ['On-page SEO', 'Title, headings, internal links, schema, images.'],
@@ -16,16 +16,16 @@ const FLOWS: Flow[] = [
   { k: 'build', t: 'A site build', steps: [
     ['Spec with the owner', 'Pages, services, what a lead must be able to do.'],
     ['Build with AI', 'Next.js or React, from spec to working pages, with AI in the loop.'],
-    ['Forms, booking, SEO', 'DB-backed forms with email fallback, signed booking links, schema.'],
-    ['Deploy', 'Vercel or Cloudflare, DNS, SSL, images optimised.'],
-    ['Measure', 'Search Console, speed, conversions. Fix what the numbers say.'],
+    ['Forms, booking, SEO', 'Forms that save to a database and still email the shop, signed booking links, schema.'],
+    ['Deploy', 'Vercel or Cloudflare, DNS, SSL, compressed images.'],
+    ['Measure', 'Analytics, speed, form submissions. Fix what the numbers say.'],
   ] },
   { k: 'auto', t: 'An automation', steps: [
-    ['Trigger', 'A schedule, a webhook, or a new row in a sheet.'],
+    ['Trigger', 'A schedule, a webhook, or a form submission.'],
     ['Research', 'An n8n agent gathers the sources and the numbers.'],
     ['Write', 'Drafted in the brand voice, checked against the rules.'],
-    ['Post', 'Published to the channel or pushed to the ad platform.'],
-    ['Report', 'Results logged to a sheet and emailed, every run.'],
+    ['Post', 'Queued for approval, then published to the channel.'],
+    ['Report', 'Results logged to a table and emailed.'],
   ] },
 ]
 
@@ -80,7 +80,7 @@ function Row({ flow }: { flow: Flow }) {
 
   return (
     <figure className="mth">
-      <figcaption className="mth__t"><b>{flow.t}</b><span className="mono">{flow.steps.length} steps · hover one</span></figcaption>
+      <figcaption className="mth__t"><b>{flow.t}</b><span className="mono">{flow.steps.length} steps · <span className="mth__verb" /> one</span></figcaption>
       <div className="mth__row" ref={wrap}>
         <canvas ref={cv} className="mth__fx" aria-hidden="true" />
         {flow.steps.map(([s], i) => (

@@ -1,0 +1,57 @@
+[
+ {
+  "file": "kitchen.webp",
+  "title": "Kitchen (Unsplash).jpg",
+  "author": "Naomi Hébert naomish",
+  "license": "CC0",
+  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Kitchen_(Unsplash).jpg",
+  "width": 4288,
+  "height": 2848,
+  "one_line_description": "Clean modern white kitchen with stainless appliances, dark tile backsplash, black pendant lamps and bar stools; very sharp."
+ },
+ {
+  "file": "georgia.webp",
+  "title": "Tree archway in a park (Unsplash).jpg",
+  "author": "Ashley Knedler aknedler",
+  "license": "CC0",
+  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Tree_archway_in_a_park_(Unsplash).jpg",
+  "width": 4768,
+  "height": 3158,
+  "one_line_description": "Avenue of live oaks draped in Spanish moss arching over a dirt road with white fence gates (Wormsloe-style oak avenue, Savannah area); lush green, sharp."
+ },
+ {
+  "file": "home-build.webp",
+  "title": "Framing fall prevention (9253620155).jpg",
+  "author": "National Institute for Occupational Safety and Health (NIOSH) from USA",
+  "license": "Public domain",
+  "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Framing_fall_prevention_(9253620155).jpg",
+  "width": 3648,
+  "height": 2736,
+  "one_line_description": "Low-angle view of a carpenter in a fall-arrest harness standing on new timber roof trusses against a bright sky; sharp, slightly overexposed, 4:3."
+ },
+ {
+  "file": "phone.webp",
+  "title": "Eira, Helsinki, Finland (Unsplash).jpg",
+  "author": "Toni Hukkanen hukkanen",
+  "license": "CC0",
+  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Eira,_Helsinki,_Finland_(Unsplash).jpg",
+  "width": 4000,
+  "height": 2522,
+  "one_line_description": "Hand holding a white smartphone up in front of blurred pastel buildings; bright; the screen shows an empty feed with a small Instagram wordmark in the header."
+ },
+ {
+  "file": "desk.webp",
+  "title": "Laptop and coffee on a desk.jpg",
+  "author": "Lauren Mancke",
+  "license": "CC0",
+  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source_page": "https://commons.wikimedia.org/wiki/File:Laptop_and_coffee_on_a_desk.jpg",
+  "width": 4000,
+  "height": 2660,
+  "one_line_description": "Top-down view of a laptop with blank screen on a pale wooden desk with black coffee, pencils, sticky notes and crumpled paper; bright daylight."
+ }
+]

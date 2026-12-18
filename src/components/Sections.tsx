@@ -1,9 +1,11 @@
 import { Reveal } from './Reveal'
 import { Methods } from './Methods'
-import { ScrollWords } from './ScrollWords'
 import { VIDEOS } from '../videos'
 import { scrollTo } from '../lib/useScrollFx'
 import { useStore } from '../store'
+import { Gallery } from './Gallery'
+import { CodeShot } from './CodeShot'
+import { Showcase } from './Showcase'
 
 const Arrow = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10" /></svg>
@@ -11,22 +13,26 @@ const Arrow = () => (
 
 export function Hero() {
   return (
-    <section className="sec hero" id="top" data-bg="#ffffff">
+    <section className="sec hero dark" id="top" data-bg="#070b12">
       <div className="hero__row">
-        <div className="hero__pill fade"><i />Available now · Statesboro, GA</div>
+        <div className="hero__pill fade"><i />Statesboro, GA · Open to full-time roles</div>
       </div>
       <div className="hero__stage" id="head-stage" data-head-stage aria-hidden="true" />
       <div className="hero__top">
         <h1 className="h1 hero__name">
-          <Reveal text="Marketing." className="l1" />
-          <Reveal text="Code. *AI.*" className="l2" delay={1} />
+          <Reveal text="Julien" className="l1" />
+          <Reveal text="*McClanahan*" className="l2" delay={1} />
         </h1>
+        <p className="hero__tag fade" style={{ ['--d' as string]: '260ms' }}>Marketing. Code. <em>AI.</em></p>
       </div>
       <div className="hero__bot">
-        <ScrollWords className="lead fade" text="Three years at a remote marketing agency, promoted twice: content, SEO, social, video, reporting. On the side I build with AI: full sites, agentic automations, backends. This site is one of those builds, from a 3D scan of my head." />
-        <div className="hero__role fade" style={{ ['--d' as string]: '520ms' }}>
-          Julien McClanahan
-          <span>Social Media Coordinator · Transcendrix Marketing · 2023 – 2026</span>
+        <p className="lead fade" style={{ ['--d' as string]: '360ms' }}>Marketing coordinator in Statesboro, Georgia. Three years at a remote agency, promoted twice. I also build websites for small businesses. This one runs on a 3D scan of my own head.</p>
+        <div className="hero__cta fade" style={{ ['--d' as string]: '460ms' }}>
+          <div className="btns">
+            <a className="btn btn--fill" href="/resume.pdf" target="_blank" rel="noopener" data-cursor="Open">Resume <Arrow /></a>
+            <a className="btn" href="mailto:j.cmcclanahan1@gmail.com?subject=Hi%20Julien" data-cursor="Email">Email me</a>
+            <a className="btn" href="#build" onClick={(e) => { e.preventDefault(); scrollTo('#build') }}>See the work ↓</a>
+          </div>
         </div>
       </div>
     </section>
@@ -34,13 +40,13 @@ export function Hero() {
 }
 
 const STORY = [
-  ['2023', 'Hired as a content assistant at a remote agency that markets custom home builders.'],
-  ['2024 — 2025', 'Promoted twice. Specialist, then Social Media Coordinator. Taught myself to build with AI on the side: sites, backends, agentic automations.'],
-  ['Now', 'Open to marketing, web development, or the AI and automation work in between. Remote first.'],
+  ['2023', 'Hired as a Content Marketing Assistant at a remote agency that markets custom home builders and remodelers.'],
+  ['Since then', 'Promoted twice: Content Marketing Specialist, then Social Media Coordinator.'],
+  ['Now', 'I build websites for small businesses as Boro Websites, and I’m looking for a full-time role.'],
 ]
 export function Story() {
   return (
-    <section className="story" id="story" data-bg="#eaf3f8" aria-label="The short version">
+    <section className="story dark" id="story" data-bg="#0a1422" aria-label="The short version">
       <div className="story__pin">
         <div className="story__stage" data-head-stage aria-hidden="true" />
         <div className="story__copy">
@@ -61,26 +67,26 @@ export function Story() {
   )
 }
 
-const MQ = ['Content', 'SEO', 'Social', 'React', 'Node', 'Python', 'n8n', 'Supabase', 'AI builds', 'Generative media', 'Reporting', 'Short-form video']
+const MQ = ['Content', 'SEO', 'Social', 'React', 'Next.js', 'Python', 'n8n', 'Supabase', 'Websites', 'Email', 'Reporting', 'Short-form video']
 export function Marquee() {
   const items = [...MQ, ...MQ]
   return (
     <div className="mq" aria-hidden="true">
       <div className="mq__track">
-        {items.map((t, i) => <div className="mq__item" key={i}><i />{i % 3 === 1 ? <em>{t.toLowerCase()}</em> : t}</div>)}
+        {items.map((t, i) => <div className="mq__item" key={i}><i />{i % 3 === 1 ? <em>{t}</em> : t}</div>)}
       </div>
     </div>
   )
 }
 
 const SVC = [
-  { t: 'Marketing', d: <>Content, SEO, social, short-form video, email, and the monthly report that explains it in plain English. <b>Three years at a remote agency, promoted twice.</b> Calendars that hold, every message answered.</>, tags: ['SEO', 'Content', 'Social', 'Video', 'Email', 'Reporting'] },
-  { t: 'Web development', d: <>React, TypeScript, Node, Python, REST APIs, PostgreSQL, WordPress. Docker on DigitalOcean, Cloudflare in front. <b>This site is one proof.</b> A client's live site is the other: <a className="svc__link" href="#build" onClick={(e) => { e.preventDefault(); scrollTo('#build') }}>see the build ↓</a></>, tags: ['React', 'Next.js', 'TypeScript', 'Node.js', 'Python', 'PostgreSQL'] },
-  { t: 'AI & automation', d: <>Agentic n8n workflows that research, write, post and report without a hand on them. Automations wired into the ad platforms. Generative pipelines for image and video. Supabase and PostgreSQL behind it all, in Docker on DigitalOcean, behind Cloudflare. <b>AI is in the build process from spec to deploy</b>, which is how this site and the client site were made.</>, tags: ['n8n agents', 'AI-assisted builds', 'Generative media', 'Supabase', 'Docker', 'Cloudflare'] },
+  { t: 'Marketing', d: <>Content calendars, keyword and topic research, articles and landing pages, on-page SEO, email campaigns, social channels, short-form video, and the weekly and monthly reports. <b>Three years at a remote agency, promoted twice.</b></>, tags: ['SEO', 'Content', 'Social', 'Video', 'Email', 'Reporting'], img: '/work/g-johns-640.webp', alt: 'A city landing page on the Taylor’s Collision site', cap: 'A local search page I wrote and built for a client.' },
+  { t: 'Web development', d: <>React, Next.js, TypeScript, Node.js, Python, PostgreSQL, WordPress, and Shopify, deployed on Vercel or Cloudflare. <b>This site is one proof.</b> A client's live site is the other: <a className="svc__link" href="#build" onClick={(e) => { e.preventDefault(); scrollTo('#build') }}>see the build ↓</a></>, tags: ['React', 'Next.js', 'TypeScript', 'Node.js', 'Python', 'PostgreSQL'], img: '/work/tc-home-960.webp', alt: 'The Taylor’s Collision home page', cap: 'Taylor’s Collision, live today.' },
+  { t: 'AI & automation', d: <>n8n workflows that research, draft, and report, with a person approving what gets sent. Supabase and PostgreSQL behind them. <b>AI tools are part of how I build</b>, including this site and the client site.</>, tags: ['n8n', 'AI-assisted builds', 'Supabase', 'Docker', 'Cloudflare'], img: '/work/wf-diagram-1100.webp', alt: 'A workflow diagram with connected steps', cap: 'One of twenty n8n workflows, drawn from its own file.' },
 ]
 export function Work() {
   return (
-    <section className="sec" id="work" data-shape data-bg="#ffffff">
+    <section className="sec" id="work" data-shape data-bg="#f6f2ea">
       <span className="sec__big" aria-hidden="true">02</span>
       <div className="sec__head">
         <span className="sec__num"><b>02</b> &nbsp;What I do</span>
@@ -92,8 +98,11 @@ export function Work() {
           <article className="svc__row fade" key={s.t} style={{ ['--d' as string]: `${i * 120}ms` }}>
             <span className="svc__n">0{i + 1}</span>
             <h3 className="svc__t">{s.t}</h3>
-            <p className="svc__d">{s.d}</p>
-            <div className="svc__tags">{s.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+            <div className="svc__body">
+              <p className="svc__d">{s.d}</p>
+              <div className="svc__tags">{s.tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
+            </div>
+            <figure className="svc__fig"><img src={s.img} alt={s.alt} loading="lazy" decoding="async" /><figcaption>{s.cap}</figcaption></figure>
           </article>
         ))}
       </div>
@@ -102,38 +111,28 @@ export function Work() {
 }
 
 const TC = [
-  ['3D hero', 'A wrecked-car model you drag to rotate, a particle field and cursor effects. Loads only in the browser, respects reduced motion.'],
-  ['Booking flow', 'A three-step picker. The shop gets a signed confirmation link; one click sends the customer a calendar invite.'],
-  ['Forms that keep the lead', 'Contact and careers forms write to Supabase, with resume upload. If the database write fails, the email still goes out.'],
-  ['Local SEO', 'Schema.org business and FAQ markup, sitemap and robots, six city landing pages, a written strategy and report.'],
-  ['Integrations', 'Calendly webhook, Google Places reviews, Google Maps, transactional email through SendGrid.'],
-  ['Performance', 'Separate mobile and desktop hero images, a compression script, static pages on Vercel’s edge.'],
+  ['3D hero', 'A car model you can drag to rotate, loaded in the browser after the text so the page is readable first.'],
+  ['Booking flow', 'A three-step picker: day, time, details. The shop gets an email with a signed confirmation link, and confirming sends the customer a calendar invite.'],
+  ['Forms that keep the lead', 'Contact, booking, and careers forms save to Supabase. If the database write fails, the email to the shop still goes out.'],
+  ['Local SEO', 'Structured data for the business and its FAQs, a sitemap, and landing pages for six nearby cities.'],
+  ['A plan for the owner', 'A written local SEO report covering what a website cannot do alone: the business profile, directory listings, and reviews.'],
+  ['Hosting', 'Deployed on Vercel. I maintain it.'],
 ]
-const TC_STACK = ['Next.js 14', 'TypeScript', 'Tailwind', 'Framer Motion', 'Three.js', 'Supabase', 'Vercel', 'SendGrid', 'Calendly']
+const TC_STACK = ['Next.js', 'TypeScript', 'Tailwind', 'Framer Motion', 'Three.js', 'Supabase', 'Vercel']
 export function Build() {
   return (
     <section className="sec bld" id="build" data-bg="#0b0f14">
       <span className="sec__big" aria-hidden="true">03</span>
       <div className="sec__head">
-        <span className="sec__num"><b>03</b> &nbsp;A live build</span>
-        <span className="mono">Duluth, Georgia · live now</span>
+        <span className="sec__num"><b>03</b> &nbsp;Client work</span>
+        <span className="mono">Duluth, Georgia · Boro Websites</span>
       </div>
       <h2 className="h2"><Reveal text="Taylor's Collision / is *live* right now." /></h2>
       <p className="lead bld__lead fade">
-        Family-owned auto body shop in Duluth, Georgia, 155 Google reviews. I designed it, coded it, wrote the copy and the SEO, deployed it, and I host it.
+        An auto body shop in Duluth, Georgia. I designed the site, coded it, wrote the copy, did the SEO, deployed it, and I maintain it.
       </p>
-      <div className="bld__show fade" style={{ ['--d' as string]: '150ms' }}>
-        <a className="bld__desk" href="https://www.taylorscollision.com" target="_blank" rel="noopener" data-cursor="Open">
-          <div className="bld__bar" aria-hidden="true"><i /><i /><i /><span>www.taylorscollision.com</span></div>
-          <img src="/build/tc-desktop.webp" alt="Taylor's Collision home page on a desktop: Expert auto body repair, with a 3D car you can rotate" width={1440} height={900} loading="lazy" decoding="async" />
-        </a>
-        <div className="bld__phone" aria-hidden="true">
-          <img src="/build/tc-mobile.webp" alt="" width={520} height={1125} loading="lazy" decoding="async" />
-        </div>
-        <div className="btns bld__ctl">
-          <a className="btn btn--fill" href="https://www.taylorscollision.com" target="_blank" rel="noopener" data-cursor="Open">Open the site <Arrow /></a>
-        </div>
-      </div>
+      <Showcase />
+      <Gallery />
       <div className="bld__grid">
         {TC.map(([t, d], i) => (
           <article className="bld__card fade" key={t} style={{ ['--d' as string]: `${i * 90}ms` }}>
@@ -153,7 +152,7 @@ export function Build() {
 export function Walkthroughs() {
   if (!VIDEOS.length) return null
   return (
-    <section className="sec vid" id="videos" data-bg="#eaf3f8">
+    <section className="sec vid" id="videos" data-bg="#ece6da">
       <div className="sec__head">
         <span className="sec__num"><b>04b</b> &nbsp;Walkthroughs</span>
         <span className="mono">Under two minutes each</span>
@@ -175,13 +174,13 @@ export function Walkthroughs() {
 }
 
 const JOBS = [
-  { yr: '2025 — 2026', t: 'Social Media Coordinator', promo: true, b: ['Ran the agency’s and clients’ social channels day to day: monthly calendar, captions, short-form video shot and edited, scheduled posts.', 'Replied to every comment and message so nothing went unanswered. Watched trends and competitors. Weekly results summary with recommendations.'] },
-  { yr: '2024 — 2025', t: 'Content Marketing Specialist', promo: true, b: ['Owned pieces start to finish: keyword and topic research, briefs, long-form articles and landing pages, on-page optimization, email campaigns.', 'Refreshed older posts that had dropped in search. Monthly reporting on traffic and leads. Worked with designers and sales so content answered real customer questions.'] },
-  { yr: '2023 — 2024', t: 'Content Marketing Assistant', promo: false, b: ['Kept the content calendar current. Drafted and proofread blog posts and newsletters. Sourced and resized images, uploaded and formatted posts in the CMS.', 'Pulled the weekly numbers so the team could see what was working. Took routine work off the senior marketers so deadlines stopped slipping.'] },
+  { yr: 'Third title', t: 'Social Media Coordinator', promo: true, b: ['Ran social day to day: the monthly calendar, captions, short-form video, scheduled posts.', 'Answered comments and messages. Sent a weekly results summary with what to change next.'] },
+  { yr: 'Second title', t: 'Content Marketing Specialist', promo: true, b: ['Owned pieces start to finish: keyword and topic research, articles and landing pages, on-page SEO, email campaigns.', 'Reported monthly on traffic and leads.'] },
+  { yr: 'Hired 2023', t: 'Content Marketing Assistant', promo: false, b: ['Kept the content calendar current. Drafted and proofread articles and email.', 'Pulled the weekly numbers so the team could see what was working.'] },
 ]
 export function Experience() {
   return (
-    <section className="sec" id="experience" data-shape data-bg="#eaf3f8">
+    <section className="sec" id="experience" data-shape data-bg="#ece6da">
       <span className="sec__big" aria-hidden="true">05</span>
       <div className="sec__head">
         <span className="sec__num"><b>05</b> &nbsp;Experience</span>
@@ -193,7 +192,7 @@ export function Experience() {
             <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M3 29H13.5V19.5H9L16 9l7 10.5h-4.5V29H29V13L16 1 3 13Z" /></svg>
             <span>Transcendrix</span>
           </a>
-          <h2 className="xp__co"><Reveal text="Transcendrix / Marketing" /><small className="fade">Remote marketing agency for custom home builders and remodelers, founded 2021. One employer, three titles, two promotions.</small></h2>
+          <h2 className="xp__co"><Reveal text="Transcendrix / Marketing" /><small className="fade">Remote marketing agency for custom home builders and remodelers. One employer, three titles, two promotions.</small></h2>
           <div className="xp__stats fade" style={{ ['--d' as string]: '200ms' }}>
             <div className="stat"><b>3<em>y</em></b><span>Remote agency</span></div>
             <div className="stat"><b>2<em>×</em></b><span>Promoted</span></div>
@@ -212,26 +211,47 @@ export function Experience() {
           ))}
         </div>
       </div>
+      <div className="xp xp--boro">
+        <div className="xp__side">
+          <h2 className="xp__co"><Reveal text="Boro / Websites" /><small className="fade">Independent client work, 2025 to present.</small></h2>
+          <div className="xp__pics fade">
+            <img className="xp__pic xp__pic--d" src="/work/g-services-640.webp" alt="Taylor’s Collision services page" width={640} height={400} loading="lazy" decoding="async" />
+            <img className="xp__pic xp__pic--p" src="/work/p-home-520.webp" alt="Taylor’s Collision home page on a phone" width={520} height={1125} loading="lazy" decoding="async" />
+          </div>
+        </div>
+        <div className="xp__list">
+          <article className="job fade">
+            <div className="job__yr">2025 — now</div>
+            <div>
+              <h3 className="job__t">Web design and development</h3>
+              <ul>
+                <li>I design, build, and maintain websites for small businesses, including Taylor’s Collision in Duluth.</li>
+                <li>Next.js and React builds with booking, forms that save to a database, local SEO pages and structured data.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
     </section>
   )
 }
 
 const STACK = [
-  ['Marketing', ['SEO', 'Content strategy', 'Social media', 'Short-form video', 'Email campaigns', 'Client reporting']],
-  ['Code', ['React', 'TypeScript', 'Node.js', 'Python', 'SQL / PostgreSQL', 'REST APIs', 'Three.js / GLSL', 'WordPress']],
-  ['Infrastructure', ['Docker', 'DigitalOcean', 'Cloudflare', 'Supabase', 'Linux', 'Windows Server', 'Networking']],
-  ['AI', ['AI-assisted builds', 'Agentic n8n workflows', 'Ad-platform automations', 'Generative image & video', 'AI-built sites & backends']],
-  ['Ways of working', ['Remote since 2023', 'Weekly reporting', 'Calendars that hold', 'Answer every message']],
+  ['Marketing', ['SEO', 'Content calendars', 'Articles & landing pages', 'Email', 'Social media', 'Short-form video', 'Reporting']],
+  ['Code', ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Node.js', 'Python', 'SQL', 'Tailwind', 'Three.js']],
+  ['Data & hosting', ['PostgreSQL', 'Supabase', 'Vercel', 'Cloudflare', 'Docker', 'Linux', 'Git / GitHub']],
+  ['Platforms', ['WordPress', 'Shopify', 'HubSpot', 'GA4', 'Google Tag Manager', 'Canva', 'Slack']],
+  ['Automation', ['n8n workflows', 'AI-assisted builds', 'Approval steps before anything sends']],
 ] as const
 const STEPS = [
-  ['Listen', 'What is being sold and who signs. For builders that was leads, not likes. For a build, who uses it and what must work on day one.'],
+  ['Listen', 'What is being sold and who buys it. For a build, who uses it and what must work on day one.'],
   ['Plan', 'A calendar, a keyword list or a spec that a small team can keep. Fewer pieces, done on time.'],
-  ['Make', 'Write, shoot, edit, code the page, wire the automation. Publish on the day it was promised.'],
+  ['Make', 'Write, edit, build the page, wire the automation. Publish on the day it was promised.'],
   ['Report', 'Numbers in plain English: what moved, what changes next. Nobody has to ask.'],
 ]
 export function Stack() {
   return (
-    <section className="sec" id="stack" data-shape data-bg="#ffffff">
+    <section className="sec" id="stack" data-shape data-bg="#f6f2ea">
       <span className="sec__big" aria-hidden="true">06</span>
       <div className="sec__head">
         <span className="sec__num"><b>06</b> &nbsp;Stack &amp; process</span>
@@ -246,6 +266,7 @@ export function Stack() {
           </div>
         ))}
       </div>
+      <CodeShot />
       <Methods />
     </section>
   )
@@ -253,10 +274,10 @@ export function Stack() {
 
 export function Process() {
   return (
-    <section className="proc" id="process" data-bg="#ffffff" aria-label="How a piece gets made">
+    <section className="proc" id="process" data-bg="#f6f2ea" aria-label="How a piece gets made">
       <div className="proc__pin">
         <div className="proc__head">
-          <span className="sec__num"><b>06</b> &nbsp;How a piece gets made</span>
+          <span className="sec__num"><b>07</b> &nbsp;How a piece gets made</span>
           <span className="mono proc__hint">Four steps · keep scrolling</span>
         </div>
         <div className="proc__bar" aria-hidden="true"><i /></div>
@@ -285,10 +306,10 @@ export function Contact() {
   const webgl = useStore((s) => s.webgl)
   return (
     <section className="sec ctc" id="contact" data-shape data-bg="#06284a">
-      <span className="sec__big" aria-hidden="true">07</span>
+      <span className="sec__big" aria-hidden="true">08</span>
       <div className="sec__head">
-        <span className="sec__num"><b>07</b> &nbsp;Contact</span>
-        <span className="mono">Replies same day</span>
+        <span className="sec__num"><b>08</b> &nbsp;Contact</span>
+        <span className="mono">Email is fastest</span>
       </div>
       <div className="ctc__row" aria-hidden="true">
         <div className="ctc__sign" data-sign-stage />
@@ -305,13 +326,13 @@ export function Contact() {
       </div>
       <div className="ctc__end">
         <div className="ctc__grid fade">
-          <div><div className="k">Based</div><div className="v">Statesboro, Georgia · Savannah corridor · US citizen</div></div>
-          <div><div className="k">Open to</div><div className="v">Marketing, web development, AI and automation. Remote, hybrid or on-site.</div></div>
-          <div><div className="k">Start</div><div className="v">Available now. Two weeks or sooner.</div></div>
+          <div><div className="k">Based</div><div className="v">Statesboro, Georgia</div></div>
+          <div><div className="k">Looking for</div><div className="v">A full-time role in marketing, web or automation.</div></div>
+          <div><div className="k">Code</div><div className="v"><a href="https://github.com/savannah-io" target="_blank" rel="noopener">github.com/savannah-io</a></div></div>
         </div>
         <footer className="foot">
           <span>© {new Date().getFullYear()} Julien McClanahan</span>
-          <span>Built by hand · React, Three.js, GLSL · no template</span>
+          <span>React · Three.js · GLSL · <a href="https://github.com/savannah-io/julien-portfolio" target="_blank" rel="noopener">source on GitHub</a></span>
           <button onClick={() => scrollTo('#top')} data-cursor="Top">Back to top ↑</button>
         </footer>
       </div>

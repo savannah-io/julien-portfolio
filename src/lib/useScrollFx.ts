@@ -18,7 +18,6 @@ export function useScrollFx() {
     if (!snap) window.scrollTo(0, 0)
     if (!reduced) {
       lenis = new Lenis({ lerp: 0.14, smoothWheel: true, wheelMultiplier: 0.95 })
-      if (!snap) lenis.stop() // held until the preloader lets go; snapshots scroll freely
       lenis.on('scroll', ScrollTrigger.update)
       const tick = (t: number) => lenis?.raf(t * 1000)
       gsap.ticker.add(tick)
@@ -62,9 +61,10 @@ export function useScrollFx() {
           live.turn = p
           lines.forEach((el, i) => {
             const c = (i + 0.5) / lines.length
-            let a = 1 - Math.abs(p - c) * lines.length * 1.9
-            if (i === lines.length - 1) a = Math.min(1, (p - (i / lines.length)) * lines.length * 2.2)
-            if (i === 0) a = Math.min(1, 1 - (p - c) * lines.length * 1.9)
+            // each line holds at full strength for most of its span and hands over quickly, so there is always one to read
+            let a = 3.2 - Math.abs(p - c) * lines.length * 6
+            if (i === lines.length - 1 && p > c) a = 1
+            if (i === 0 && p < c) a = 1
             a = Math.max(0, Math.min(1, a))
             el.style.opacity = String(a)
             el.style.transform = `translateY(${(1 - a) * 28}px)`

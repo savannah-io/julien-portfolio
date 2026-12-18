@@ -9,7 +9,7 @@ type N8nNode = { name: string; type: string; position: [number, number]; disable
 type N8n = { nodes: N8nNode[]; connections: Record<string, { main?: { node: string }[][] }> }
 
 const FEATURED: { slug: string; tab: string; wow: string; steps: string[] }[] = [
-  { slug: 'local-business-finder', tab: 'Find leads', wow: 'Type "dentist" and "Austin, TX". Forty real businesses land in the CRM. Free, no API key, no list bought.', steps: ['Geocode the city', 'Pull every mapped business of that type', 'Skip what the CRM has, add the rest'] },
+  { slug: 'local-business-finder', tab: 'Find leads', wow: 'Type a business type and a city. It pulls the mapped businesses of that type, skips the ones already in the CRM and adds the rest.', steps: ['Geocode the city', 'Pull every mapped business of that type', 'Skip what the CRM has, add the rest'] },
   { slug: 'inbound-lead-qualifier', tab: 'Qualify in seconds', wow: 'A form comes in. Before the visitor closes the tab it is scored 0–100, saved, and answered. Hot ones page me.', steps: ['Validate, drop the bots, reply instantly', 'AI scores it against the ideal client', 'Save, send a personal reply, alert if hot'] },
   { slug: 'cold-email-personalizer', tab: 'Write the email', wow: 'It reads each lead’s website and writes a first email that mentions something true about them. Nothing sends until I approve.', steps: ['Pick fresh leads with an email', 'Read their site, draft in my voice', 'Queue it with signed Approve / Reject links'] },
   { slug: 'content-repurposer', tab: 'One post, three networks', wow: 'One blog URL in. A LinkedIn post, an X post under 280 characters and a Facebook post out, scheduled across the week.', steps: ['Read the URL or the pasted text', 'One native post per network', 'Schedule across the week, wait for approval'] },
@@ -37,7 +37,7 @@ const LINE: Record<string, string> = {
   'meeting-prep-brief': 'A call books. A one-page brief lands in your inbox.',
   'proposal-generator': 'Call notes in, proposal draft out.',
   'lead-reactivation': 'Wakes up leads that went quiet, with a new angle.',
-  'review-request-router': 'Asks for the review, catches the unhappy ones first.',
+  'review-request-router': 'Asks for the review. Everyone gets the same public link.',
   'weekly-growth-digest': 'Monday email: this week against last, every number.',
 }
 
@@ -238,19 +238,17 @@ export function Automations() {
   const f = FEATURED[cur]
   const entry = man.find((m) => m.slug === f.slug)!
   return (
-    <section className="sec auto" id="automations" data-bg="#0b0f14">
-      <span className="sec__big" aria-hidden="true">04</span>
-      <div className="sec__head">
-        <span className="sec__num"><b>04</b> &nbsp;Automations</span>
-        <span className="mono">A demo · n8n · yours to import</span>
-      </div>
-      <h2 className="h2"><Reveal text="Here's what else / I can *build.*" /></h2>
-      <p className="lead auto__lead fade">This one's a demo. Twenty workflows, one system. It runs a small business's marketing on its own.</p>
+    <section className="sec auto" id="automations" data-tone="ink">
+      <header className="sec__top">
+        <span className="eyebrow"><i>05</i>Automations · a demo you can import</span>
+        <h2 className="h2"><Reveal text="Trace a / *live* one." /></h2>
+      </header>
+      <p className="lead auto__lead fade">This one's a demo, not client work. Twenty n8n workflows that share one set of tables. Outreach and posts wait for approval before anything sends.</p>
       <ul className="auto__does" aria-label="What it does">
         {DOES.map((d, i) => <li className="fade" key={d} style={{ ['--d' as string]: `${120 + i * 90}ms` }}><i>0{i + 1}</i>{d}</li>)}
       </ul>
 
-      <div className="auto__pick mono fade">Pick one. Watch it run. Take the file.</div>
+      <div className="auto__pick mono fade">Pick one, follow the wires, download the file.</div>
       <div className="auto__tabs fade" role="tablist">
         {FEATURED.map((t, i) => (
           <button key={t.slug} role="tab" aria-selected={cur === i} className={`auto__tab ${cur === i ? 'is-on' : ''}`} onClick={() => setCur(i)}>
@@ -267,7 +265,7 @@ export function Automations() {
           <div className="btns">
             <a className="btn btn--fill" href={`/workflows/${f.slug}.json`} download={`${f.slug}.json`} data-cursor="Save">Download the workflow</a>
           </div>
-          <p className="auto__note">Import: n8n → Workflows → Import from file.</p>
+          <p className="auto__note">Import: n8n → Workflows → Import from file. Each one also needs the shared Core sub-workflows and Data Tables, which are not in the download.</p>
         </div>
         <Diagram slug={f.slug} />
       </div>

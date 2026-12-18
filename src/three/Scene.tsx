@@ -108,6 +108,7 @@ function Cloud({ count, face }: { count: number; face: Face | null }) {
 
   useEffect(() => {
     live.count = count
+    live.assemble = 1 // the head has arrived: play the intro
     setReady(true)
   }, [setReady, count])
 
@@ -389,15 +390,17 @@ function Waves({ count: want }: { count: number }) {
 export default function Scene() {
   const mobile = useStore((s) => s.mobile)
   const setWebgl = useStore((s) => s.setWebgl)
+  const on = useStore((s) => s.gl)
   const count = mobile ? 32000 : 105000
   return (
     <div id="gl" aria-hidden="true">
       <Canvas
+        frameloop={on ? 'always' : 'never'}
         dpr={[1, mobile ? 1.5 : 1.75]}
         gl={{ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: true }}
         camera={{ position: [0, 0, 7.4], fov: 42, near: 0.1, far: 60 }}
         onCreated={({ gl, scene }) => {
-          scene.background = new THREE.Color('#ffffff')
+          scene.background = new THREE.Color('#0b1da8')
           gl.toneMapping = THREE.ACESFilmicToneMapping
           gl.toneMappingExposure = 1.1
         }}

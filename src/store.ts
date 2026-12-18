@@ -10,6 +10,8 @@ type S = {
   reduced: boolean
   mobile: boolean
   setMobile: (v: boolean) => void
+  gl: boolean // the 3D canvas draws only while its panel is near the screen
+  setGl: (v: boolean) => void
 }
 
 export const useStore = create<S>((set) => ({
@@ -23,6 +25,8 @@ export const useStore = create<S>((set) => ({
   // headless snapshots (#all) and live headless tests (#desk) have no fine pointer, so the pointer test is skipped there
   mobile: typeof window !== 'undefined' && (window.matchMedia('(max-width: 760px)').matches || (!location.hash.startsWith('#all') && !location.hash.includes('desk') && !window.matchMedia('(pointer: fine)').matches)),
   setMobile: (mobile) => set({ mobile }),
+  gl: false,
+  setGl: (gl) => set({ gl }),
 }))
 
 // a phone turned sideways is still a phone: keep the pointer test, follow the width
@@ -50,7 +54,7 @@ export const live = {
   stage: 0,                // which head stage is active: 0 hero, 1 story
   turn: 0,
   hide: 0,                 // 1 while the text-only process chapter is on screen                 // story turntable 0..1 → one full revolution of the head
-  bg: [1, 1, 1] as [number, number, number], // current chapter ground colour (sRGB 0..1)
+  bg: [11 / 255, 29 / 255, 168 / 255] as [number, number, number], // current chapter ground colour (sRGB 0..1)
 }
 
 if (snap) (window as unknown as { __live: typeof live }).__live = live
